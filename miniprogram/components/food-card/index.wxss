@@ -1,0 +1,19 @@
+:host { display:block; }
+.card { overflow:hidden; background:#fffdf8; border-radius:22rpx; border:1rpx solid #eee6d9; transition:opacity .16s; }
+.pressed { opacity:.76; }
+.cover { position:relative; overflow:hidden; }
+.save { position:absolute; right:12rpx; top:12rpx; width:62rpx; height:62rpx; padding:0; display:grid; place-items:center; background:#fffdf5; border-radius:50%; transition:transform .18s; }
+
+.save:active { transform:scale(.88); }
+.save image { width:31rpx; height:31rpx; }
+.is-saved { background:#ffe8db; }
+.body { padding:14rpx 16rpx 16rpx; }
+.name,.shop { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+.name { font-size:30rpx; line-height:40rpx; font-weight:700; }
+.shop { font-size:23rpx; color:#6d6256; line-height:35rpx; }
+.description { font-size:23rpx; color:#514a41; line-height:32rpx; overflow:hidden; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; min-height:64rpx; }
+.meta { display:flex; justify-content:space-between; align-items:baseline; font-size:22rpx; color:#70675b; margin-top:5rpx; }
+.price { font-size:29rpx; color:#a43726; font-weight:700; }
+
+.chips { margin-top:7rpx; display:flex; gap:6rpx; overflow:hidden; white-space:nowrap; }
+.tag { display:inline-block; border-radius:8rpx; font-size:20rpx; color:#77533b; background:#f5ebdb; padding:5rpx 10rpx; }

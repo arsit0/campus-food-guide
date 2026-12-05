@@ -1,0 +1,9 @@
+.store-top { display:flex; align-items:baseline; justify-content:space-between; gap:12rpx; margin-bottom:7rpx; }
+.store-top .page-title { font-size:48rpx; min-width:0; }
+.store-top text { color:#a43726; font-weight:700; flex:none; }
+.store-facts { margin-top:19rpx; padding:4rpx 17rpx; background:#fffdf8; border-radius:17rpx; border:1rpx solid #eee5d8; }
+.store-facts view { display:flex; align-items:baseline; justify-content:space-between; gap:16rpx; padding:12rpx 0; font-size:25rpx; border-bottom:1rpx solid #eee5d8; }
+.store-facts view:last-child { border:0; }
+.store-facts text:first-child { color:#716458; flex:none; }
+.store-facts text:last-child { text-align:right; }
+.store-note { display:block; margin-top:13rpx; }

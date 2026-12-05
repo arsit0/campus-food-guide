@@ -1,0 +1,5 @@
+<image wx:if="{{src && !failed}}" class="photo" src="{{src}}" mode="aspectFill" lazy-load="{{!eager}}" aria-label="{{alt}}" binderror="fallback" />
+<view wx:else class="placeholder" aria-label="暂无图片">
+  <image class="plate" src="/assets/icons/plate.svg" mode="aspectFit" />
+  <text>暂无图片</text>
+</view>

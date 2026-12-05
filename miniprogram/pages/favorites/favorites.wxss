@@ -1,0 +1,5 @@
+.list { margin-top:24rpx; }
+.list-note { margin-bottom:15rpx; }
+
+.favorite-tabs { margin:18rpx 0; }
+.favorite-note { display:block; margin-bottom:14rpx; }

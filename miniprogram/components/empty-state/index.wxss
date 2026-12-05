@@ -1,0 +1,7 @@
+.empty { padding:78rpx 24rpx; text-align:center; }
+.symbol { display:grid; place-items:center; width:110rpx; height:110rpx; border-radius:50%; background:#f3e9d8; margin:0 auto 24rpx; }
+.symbol image { width:62rpx; height:62rpx; }
+.title { font-size:32rpx; font-weight:700; }
+.hint { color:#6c6257; margin-top:10rpx; font-size:26rpx; }
+.action { display:inline-block; margin-top:26rpx; border-radius:40rpx; font-size:26rpx; padding:0 30rpx; color:#fff; background:#ad3d2b; }
+.action::after { border:0; }

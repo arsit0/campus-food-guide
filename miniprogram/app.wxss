@@ -1,0 +1,43 @@
+page {
+  background:#faf7f0; color:#292520; font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif; font-size:28rpx;
+}
+view,text,image,button,input,scroll-view { box-sizing:border-box; }
+button::after { border:0; }
+button { font-family:inherit; }
+.shell { padding:24rpx 28rpx 36rpx; }
+.tab-page { padding-bottom:calc(130rpx + env(safe-area-inset-bottom)); }
+.display { font-family:Georgia,"Songti SC","Noto Serif CJK SC",serif; font-weight:700; }
+.page-title { font-size:54rpx; line-height:1.18; }
+.subtitle { font-size:26rpx; line-height:1.5; color:#6d6256; margin-top:10rpx; }
+.section { margin-top:38rpx; }
+.section-title { font-size:34rpx; font-weight:700; }
+.demo { color:#726657; font-size:22rpx; line-height:1.5; }
+.scrollline { width:100%; white-space:nowrap; }
+.pill { display:inline-block; vertical-align:middle; padding:12rpx 20rpx; border-radius:100rpx; margin-right:10rpx; color:#584f43; background:#f2ebdf; font-size:25rpx; line-height:32rpx; }
+.pill.active { background:#a83d2b; color:#fffdf8; font-weight:600; }
+.quiet { color:#a43726; font-size:25rpx; }
+.waterfall { display:flex; align-items:flex-start; gap:16rpx; }
+.column { flex:1; min-width:0; display:flex; flex-direction:column; gap:16rpx; }
+.row-card { display:flex; align-items:center; min-width:0; padding:13rpx; gap:18rpx; background:#fffdf8; border:1rpx solid #eee6d9; border-radius:22rpx; margin-bottom:14rpx; }
+.row-card .thumb { flex:0 0 118rpx; width:118rpx; height:114rpx; overflow:hidden; border-radius:14rpx; }
+.row-card .row-text { flex:1; min-width:0; }
+.row-name { font-weight:700; font-size:31rpx; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.row-meta { color:#716458; font-size:23rpx; margin-top:8rpx; }
+.row-card .mini { padding:0 12rpx; margin:0; background:#f6ede1; color:#9d3728; border-radius:20rpx; font-size:23rpx; line-height:60rpx; }
+.tap-dim { opacity:.72; }
+.center-note { text-align:center; color:#726657; font-size:23rpx; padding:26rpx 0 4rpx; }
+.card-appear { animation:appear .22s ease-out both; }
+@keyframes appear { from { opacity:.55; } to { opacity:1; } }
+
+.local-flag { display:inline-block; flex:none; padding:5rpx 12rpx; border-radius:8rpx; font-size:21rpx; font-weight:600; color:#8c3f30; background:#f5e5d9; }
+.paragraph { color:#53483b; line-height:1.63; font-size:28rpx; margin:14rpx 0 0; }
+.action-page { padding-bottom:calc(143rpx + env(safe-area-inset-bottom)); }
+.fixed-actions { display:flex; gap:13rpx; z-index:10; background:#fffdf7; position:fixed; bottom:0; left:0; right:0; padding:13rpx 28rpx calc(13rpx + env(safe-area-inset-bottom)); border-top:1rpx solid #eae0d1; }
+.button-soft,.button-primary { margin:0; padding:0 23rpx; border-radius:17rpx; min-height:76rpx; line-height:76rpx; font-weight:700; font-size:27rpx; }
+.button-soft { background:#f1e7d9; color:#5c4638; }
+.button-primary { background:#ad3d2b; color:#fffdf8; }
+.button-saved { background:#fae6dc; color:#923627; }
+.button-primary:active,.button-soft:active { opacity:.8; }
+.fixed-actions .button-soft { flex:0 0 152rpx; width:auto; }
+.fixed-actions .button-primary { flex:1; width:auto; min-width:0; display:flex; align-items:center; justify-content:center; gap:8rpx; }
+.fixed-actions .button-primary image { width:30rpx; height:30rpx; }

@@ -1,0 +1,23 @@
+<view class="shell tab-page">
+  <view class="profile-header">
+    <view class="avatar"><image src="/assets/icons/profile-on.svg" mode="aspectFit" /></view>
+    <view><view class="page-title display">校园食客</view><view class="subtitle">本地访客</view></view>
+  </view>
+  <view class="menu">
+    <view class="menu-row" bindtap="favorites" hover-class="tap-dim"><text>我的收藏</text><text>{{count}} 道 ›</text></view>
+    <view class="menu-row" bindtap="myPosts" hover-class="tap-dim"><text>我的发布</text><text>›</text></view>
+    <view class="menu-row" bindtap="about" hover-class="tap-dim"><text>关于{{brand}}</text><text>›</text></view>
+    <view class="menu-row" bindtap="feedback" hover-class="tap-dim"><text>意见反馈</text><text>›</text></view>
+  </view>
+  <view class="section">
+    <view class="recent-heading"><text class="section-title">浏览记录</text><text class="quiet" wx:if="{{totalRecent > 3}}" bindtap="toggleRecent">{{expanded ? '收起' : '查看全部'}} ›</text></view>
+    <block wx:if="{{recent.length}}">
+      <view class="demo recent-note">{{demoNote}}</view>
+      <view wx:for="{{recent}}" wx:key="id" class="row-card" data-id="{{item.id}}" bindtap="open" hover-class="tap-dim">
+        <view class="thumb"><food-image src="{{item.coverImage}}" alt="{{item.name}}" /></view>
+        <view class="row-text"><view class="row-name">{{item.name}}</view><view class="row-meta">{{item.shopName}}</view></view>
+      </view>
+    </block>
+    <empty-state wx:else title="还没有浏览记录" description="看过的美食详情会留在这里" />
+  </view>
+</view>

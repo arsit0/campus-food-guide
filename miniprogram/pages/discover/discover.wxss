@@ -1,0 +1,1 @@
+.community-note { display:flex; align-items:center; gap:12rpx; justify-content:space-between; margin:18rpx 0 24rpx; }

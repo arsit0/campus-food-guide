@@ -1,0 +1,13 @@
+.note { background:#fffdf8; border:1rpx solid #eee4d8; border-radius:21rpx; overflow:hidden; }
+.cover { background:#eee4d6; }
+.copy { padding:15rpx 15rpx 17rpx; min-width:0; }
+.eyebrow { font-size:19rpx; font-weight:600; color:#934a38; }
+.title { margin-top:6rpx; font-size:30rpx; line-height:1.4; font-weight:700; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; overflow-wrap:anywhere; }
+.excerpt { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; font-size:24rpx; line-height:1.45; margin-top:6rpx; color:#594d40; overflow-wrap:anywhere; }
+.by { display:flex; align-items:center; gap:7rpx; font-size:21rpx; color:#675a4d; margin-top:12rpx; }
+.by image { width:26rpx; height:26rpx; }
+.compact { display:flex; background:#f6eee1; min-height:95rpx; }
+.compact .cover { width:104rpx; flex:none; }
+.compact .copy { flex:1; padding:11rpx 15rpx; }
+.compact .title { -webkit-line-clamp:1; font-size:26rpx; }
+.pressed { opacity:.76; }

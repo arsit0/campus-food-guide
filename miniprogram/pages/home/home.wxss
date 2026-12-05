@@ -1,0 +1,26 @@
+.masthead { background:#faf7f0; }
+.masthead-inner { display:flex; align-items:center; gap:9rpx; padding:0 216rpx 0 28rpx; white-space:nowrap; }
+.brand-icon { width:36rpx; height:36rpx; flex:none; }
+.brand { font-size:40rpx; letter-spacing:-1rpx; }
+.campus { display:flex; align-items:center; gap:3rpx; padding:0 10rpx; min-height:56rpx; margin-left:12rpx; color:#884332; background:#f5e9dd; border-radius:70rpx; font-size:23rpx; }
+.campus image { width:24rpx; height:24rpx; }
+.home { padding-top:13rpx; }
+.search-launch { display:flex; align-items:center; gap:13rpx; height:68rpx; border-radius:16rpx; padding:0 17rpx; background:#f1ebe0; font-size:26rpx; color:#706556; }
+.search-launch image { width:32rpx; height:32rpx; }
+.channels { height:76rpx; display:flex; align-items:stretch; gap:39rpx; border-bottom:1rpx solid #e9e0d2; margin-bottom:14rpx; }
+.channel { position:relative; display:flex; align-items:center; color:#6c6258; font-size:28rpx; }
+.channel.active { font-size:31rpx; font-weight:700; color:#292520; }
+.channel.active::after { position:absolute; content:''; width:30rpx; height:5rpx; background:#ad3d2b; border-radius:6rpx; left:50%; transform:translateX(-50%); bottom:0; }
+.categories { margin-bottom:17rpx; }
+.feature { height:199rpx; display:flex; overflow:hidden; border-radius:22rpx; background:#efe4d1; }
+.feature-copy { flex:1; min-width:0; padding:23rpx 0 20rpx 26rpx; display:flex; flex-direction:column; justify-content:center; }
+.feature-kicker { color:#9a3d2d; font-size:22rpx; font-weight:700; }
+.feature-title { font-size:45rpx; letter-spacing:-1rpx; margin:7rpx 0 10rpx; white-space:nowrap; }
+.feature-link { font-size:25rpx; color:#6c4c34; }
+.feature-image { width:39%; height:100%; flex:none; }
+.feed-heading { display:flex; align-items:baseline; justify-content:space-between; margin-top:20rpx; }
+.feed-count { color:#6c6258; font-size:23rpx; }
+.feed-note { margin:4rpx 0 15rpx; }
+.tag-filter { margin-bottom:16rpx; }
+
+.home-note { display:block; margin-top:13rpx; }

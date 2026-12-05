@@ -1,0 +1,9 @@
+<view class="note {{compact ? 'compact' : ''}}" bindtap="open" hover-class="pressed">
+  <view wx:if="{{post.coverImage}}" class="cover" style="{{compact ? '' : 'height:' + post.imageHeight + 'rpx'}}"><food-image src="{{post.coverImage}}" alt="笔记封面" /></view>
+  <view class="copy">
+    <view class="eyebrow">{{compact ? '最新探店笔记 · 仅本机可见' : '探店笔记 · 仅本机可见'}}</view>
+    <view class="title">{{post.title}}</view>
+    <view wx:if="{{!post.coverImage && !compact}}" class="excerpt">{{post.body}}</view>
+    <view wx:if="{{!compact}}" class="by"><image src="{{post.author.avatar}}" mode="aspectFit" /><text>{{post.author.name}}</text></view>
+  </view>
+</view>
