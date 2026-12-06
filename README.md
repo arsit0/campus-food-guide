@@ -1,86 +1,43 @@
-﻿# Campus Food Guide
+# 中深觅食（Campus Food Guide）
 
-校园周边美食发现与推荐微信小程序。
+微信小程序校园美食发现与分享项目。此仓库同时维护小程序前端代码与 V1.0 产品/技术基线文档。
 
-## 1. 项目简介
+## 当前开发基线
 
-Campus Food Guide 是一个面向高校学生及校园访客的美食发现与推荐系统。
+**V1.0 产品规则、数据库结构和字段级 API 契约以本分支中的以下文件为准：**
 
-用户可以通过微信小程序搜索、浏览和筛选校园周边美食，查看店铺及菜品详情，并使用收藏和推荐功能。
+- [V1.0 产品与开发基线](docs/V1.0_DEVELOPMENT_BASELINE.md)
+- [产品需求说明](docs/PRODUCT_SPEC.md)
+- [已确认决策记录](docs/DECISIONS.md)
+- [API_CONTRACT_V1.0](docs/API_CONTRACT_V1.0.md)
+- [数据库设计](docs/DATABASE_DESIGN.md)
+- [ER 图](docs/ER_DIAGRAM.md)
+- [数据采集规范](docs/DATA_COLLECTION_SPEC.md)
+- [图片存储规范](docs/IMAGE_STORAGE.md)
+- [地图与坐标采集方案](docs/LOCATION_CAPTURE_TOOL_PLAN.md)
+- [Web 管理后台规范](docs/ADMIN_WEB_CONSOLE_SPEC.md)
+- [前端 V2 静态审查报告](docs/FRONTEND_V2_AUDIT.md)
+- [开发协作规则](docs/DEVELOPMENT_RULES.md)
+- [完整文档索引与优先级说明](docs/PRODUCT_BASELINE_INDEX.md)
 
-项目首先实现本地开发和测试，后续逐步完成云端部署，最终以微信小程序形式面向公众提供服务。
+## 数据库文件
 
-## 2. 核心功能规划
+- 完整 13 张业务表：`database/schema_v1.0.sql`
+- 迁移 002：社区笔记与收藏关系
+- 迁移 003：坐标字段统一为 GCJ-02 语义（仅更新 COMMENT，不转换历史数值）
+- 迁移 004：管理员凭据与会话表
+- 结构核验、行为测试和 Excel 模板生成工具：见 `database/`
 
-- 美食信息展示
-- 美食关键词搜索
-- 美食分类筛选
-- 店铺和菜品详情
-- 美食图片展示
-- 收藏功能
-- 美食推荐
-- 用户管理
-- 数据统计
+数据库安装与升级前必须阅读 [database/README.md](database/README.md)。迁移 004 的 CI 验收使用独立 MySQL 8.0.46 测试库，不代表任何现有开发数据库已执行迁移。
 
-具体功能以需求分析文档为准。
+## 前端工程
 
-## 3. 技术方案
+微信小程序源码位于 `miniprogram/`。现有前端接口需求与联调说明属于前期交接材料；与正式 V1.0 规则冲突时，以 [API_CONTRACT_V1.0.md](docs/API_CONTRACT_V1.0.md) 和 [V1.0_DEVELOPMENT_BASELINE.md](docs/V1.0_DEVELOPMENT_BASELINE.md) 为准。具体冲突处理见 [PRODUCT_BASELINE_INDEX.md](docs/PRODUCT_BASELINE_INDEX.md)。
 
-| 模块 | 技术方向 |
-| --- | --- |
-| 用户端 | 微信原生小程序 |
-| 前端 | WXML、WXSS、JavaScript |
-| 后端 | RESTful API，具体框架待团队确认 |
-| 数据库 | MySQL |
-| 图片存储 | 开发阶段本地存储，正式部署考虑对象存储 |
-| 版本管理 | Git + GitHub |
+## 分支说明
 
-## 4. 项目目录
+- `main`：团队仓库默认分支。
+- `frontend-v2-handoff`：前端 V2 交接版本。
+- `docs/product-baseline-v1.0-handoff`：同步 V1.0 产品与技术基线的独立分支，供团队审查；未经 PR 审查不合并到 `main`。
 
-- miniprogram：微信小程序前端
-- backend：后端服务
-- database：数据库设计、SQL 和迁移文件
-- data：美食数据采集与处理
-- docs：项目文档
-- scripts：自动化脚本
-- tests：测试代码
-
-## 5. 团队分工
-
-- arsit0：项目负责人、前端开发
-- Sunset-Sunrise-Sun：后端开发
-- Ljjlyh：数据采集与处理
-- yemm11：协作成员，职责待定
-
-## 6. Git 分支规范
-
-- main：稳定版本
-- dev：日常开发集成分支
-- feature/*：功能开发分支
-- fix/*：问题修复分支
-- docs/*：文档修改分支
-
-禁止直接向 main 提交日常开发代码。
-
-功能完成后通过 Pull Request 合并到 dev。
-
-## 7. 图片数据管理
-
-原始美食照片不直接提交到 GitHub。
-
-照片通过数据整理和后端上传流程进入图片存储系统，数据库仅保存图片路径及相关元数据。
-
-## 8. 安全规范
-
-- 不提交真实数据库密码
-- 不提交 API 密钥
-- 不提交个人隐私数据
-- 不将原始照片批量提交到 GitHub
-- 本地配置通过 .env 管理
-- 示例配置使用 .env.example
-
-## 9. 项目状态
-
-当前阶段：仓库初始化与数据库设计准备。
-
-后续逐步完成数据库、后端 API、微信小程序前端和云端部署。
+本分支同步自个人方案仓库 `Sunset-Sunrise-Sun/food--` 的 `main`，源基线提交：`e8ca189b068f9b5a78571906eeefe04a96c1b156`。
