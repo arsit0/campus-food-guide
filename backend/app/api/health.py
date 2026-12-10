@@ -1,4 +1,5 @@
 import logging
+from typing import Any
 
 from fastapi import APIRouter
 from fastapi.responses import JSONResponse
@@ -15,8 +16,8 @@ def liveness() -> dict[str, str]:
     return {"status": "ok"}
 
 
-@router.get("/health/ready", include_in_schema=False)
-def readiness() -> dict[str, str] | JSONResponse:
+@router.get("/health/ready", include_in_schema=False, response_model=None)
+def readiness() -> Any:
     try:
         ping_database()
     except Exception as exc:
