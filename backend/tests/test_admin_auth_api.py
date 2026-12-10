@@ -3,6 +3,7 @@ from datetime import timedelta
 import os
 from threading import Event
 from uuid import uuid4
+from unittest.mock import Mock, call
 
 import pytest
 from fastapi.testclient import TestClient
@@ -277,3 +278,84 @@ def test_revoke_service_and_commit_failure(admin_db,monkeypatch):
     error(response,500,'INTERNAL_ERROR')
     assert 'private storage detail' not in response.text
     assert client.get('/api/admin/me',headers=bearer(token)).status_code==200
+
+
+@pytest.mark.parametrize('scenario',[
+    'unknown','credential_disabled','user_disabled','role','locked','wrong_password','correct_password',
+])
+def test_login_verification_cost_and_state(admin_db,monkeypatch,scenario):
+    client,engine,m,uid,name,*_=admin_db
+    disabled=scenario in ('credential_disabled','user_disabled','role')
+    if disabled:
+        # Login rejection itself must revoke every session, without relying on /admin/me.
+        for _ in range(2):
+            login(admin_db)
+    with Session(engine) as session:
+        credential=session.get(m['admin_credential'],uid)
+        real_hash=credential.password_hash
+        credential.failed_login_attempts=5 if scenario=='locked' else 2
+        if scenario=='locked':
+            credential.locked_until=session.scalar(select(func.utc_timestamp()))+timedelta(minutes=15)
+        if scenario=='credential_disabled':
+            credential.status='disabled'
+        if scenario=='user_disabled':
+            session.get(m['app_user'],uid).status='disabled'
+        if scenario=='role':
+            session.get(m['app_user'],uid).role='user'
+        session.commit()
+        before=(credential.failed_login_attempts,credential.locked_until)
+    original=admin_auth_service.verify_password
+    def verify(phc,password):
+        if disabled:
+            # A separate Session can see the revocation at verification time: it was committed.
+            with Session(engine) as session:
+                stored=session.scalars(select(m['admin_session']).where(m['admin_session'].admin_user_id==uid)).all()
+                assert len(stored)==2 and all(s.revoked_at is not None for s in stored)
+        return original(phc,password)
+    spy=Mock(side_effect=verify)
+    monkeypatch.setattr(admin_auth_service,'verify_password',spy)
+    password=PASSWORD+'wrong' if scenario=='wrong_password' else PASSWORD
+    response=login(admin_db,password=password,username=name+'x' if scenario=='unknown' else name,
+                   expected=200 if scenario=='correct_password' else 401)
+    use_real=scenario in ('wrong_password','correct_password')
+    assert spy.call_args_list==[call(real_hash if use_real else admin_auth_service.DUMMY_HASH,password)]
+    if scenario=='correct_password':
+        assert response['data']['access_token'].startswith('adm_')
+        assert response['data']['expires_in']==28800
+    else:
+        assert response['error']=={'code':'AUTH_INVALID','message':'登录凭据无效','details':{}}
+    with Session(engine) as session:
+        credential=session.get(m['admin_credential'],uid)
+        if scenario=='wrong_password':
+            assert (credential.failed_login_attempts,credential.locked_until)==(3,None)
+        elif scenario=='correct_password':
+            assert (credential.failed_login_attempts,credential.locked_until)==(0,None)
+        else:
+            assert (credential.failed_login_attempts,credential.locked_until)==before
+        if disabled:
+            stored=session.scalars(select(m['admin_session']).where(m['admin_session'].admin_user_id==uid)).all()
+            assert len(stored)==2 and all(s.revoked_at is not None for s in stored)
+
+
+@pytest.mark.parametrize('scenario',['credential_disabled','user_disabled','role'])
+def test_dummy_verification_failure_cannot_rollback_revocation(admin_db,monkeypatch,scenario):
+    client,engine,m,uid,name,*_=admin_db
+    for _ in range(2):
+        login(admin_db)
+    target=m['admin_credential'] if scenario=='credential_disabled' else m['app_user']
+    with Session(engine) as session:
+        session.execute(update(target).where(target.user_id==uid).values(**(
+            {'role':'user'} if scenario=='role' else {'status':'disabled'})))
+        session.commit()
+    def fail(phc,password):
+        assert phc==admin_auth_service.DUMMY_HASH and password==PASSWORD
+        raise RuntimeError('synthetic verification failure')
+    spy=Mock(side_effect=fail)
+    monkeypatch.setattr(admin_auth_service,'verify_password',spy)
+    response=client.post('/api/admin/auth/login',json={'username':name,'password':PASSWORD})
+    error(response,500,'INTERNAL_ERROR')
+    spy.assert_called_once_with(admin_auth_service.DUMMY_HASH,PASSWORD)
+    assert 'synthetic verification failure' not in response.text
+    with Session(engine) as session:
+        stored=session.scalars(select(m['admin_session']).where(m['admin_session'].admin_user_id==uid)).all()
+        assert len(stored)==2 and all(s.revoked_at is not None for s in stored)

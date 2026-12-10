@@ -30,8 +30,11 @@ class AdminAuthService:
             if credential.status != 'active' or user.status != 'active' or user.role != 'admin':
                 self.repo.revoke_all_admin_sessions(user_id, now)
                 self.session.commit()
+                # Revoke durably before dummy verification, even if verification raises.
+                verify_password(DUMMY_HASH, password)
                 raise auth_error('AUTH_INVALID')
             if credential.locked_until is not None and credential.locked_until > now:
+                verify_password(DUMMY_HASH, password)
                 raise auth_error('AUTH_INVALID')
             if credential.locked_until is not None:
                 credential.failed_login_attempts = 0
