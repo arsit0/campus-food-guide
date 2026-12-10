@@ -47,6 +47,8 @@ jobs:
       APP_DB_PASSWORD: root
       APP_DB_NAME: zhongshen_food
       APP_ENVIRONMENT: test
+      APP_WECHAT_MOCK_LOGIN_ENABLED: "false"
+      APP_USER_JWT_SECRET: "ci-only-synthetic-jwt-key-never-use-in-deployment"
       RUN_DB_INTEGRATION: "1"
 
     steps:

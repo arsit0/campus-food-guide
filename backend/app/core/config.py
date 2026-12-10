@@ -1,6 +1,6 @@
 from functools import lru_cache
 
-from pydantic import Field, SecretStr
+from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy.engine import URL
 
@@ -18,6 +18,16 @@ class Settings(BaseSettings):
     environment: str = "development"
     log_level: str = "INFO"
     sql_echo: bool = False
+    wechat_app_id: str = ''
+    wechat_app_secret: SecretStr = SecretStr('')
+    user_jwt_secret: SecretStr = SecretStr('')
+    wechat_mock_login_enabled: bool = False
+
+    @model_validator(mode='after')
+    def validate_mock_environment(self):
+        if self.wechat_mock_login_enabled and self.environment != 'development':
+            raise ValueError('Mock login is only available in development')
+        return self
 
     db_host: str = "127.0.0.1"
     db_port: int = 3306
