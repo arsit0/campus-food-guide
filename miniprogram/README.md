@@ -1,3 +1,5 @@
+> **V1.0 对接说明：** 本 README 后半部分的旧 /foods、/rankings 等接口仅为早期候选，不再作为开发依据。前端模块推进、字段映射、请求认证和验收顺序以仓库中的 `docs/BACKEND_V1.0_IMPLEMENTATION_PLAN.md` 与 `docs/API_CONTRACT_V1.0.md` 为准。所有 API 字段采用 snake_case；前端通过 Service/adapter 转换为页面 view model，不修改后端契约。
+
 # 微信小程序前端开发说明
 
 前端负责人：arsit0
