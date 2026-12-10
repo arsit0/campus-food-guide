@@ -179,7 +179,7 @@ GET https://api.weixin.qq.com/sns/jscode2session
 3. JWT 已过期：401 `AUTH_EXPIRED`。
 4. 明确传入管理员不透明 token（`adm_...`）访问普通用户接口：403 `FORBIDDEN`。
 5. JWT 的 role 不是 `user`：403 `FORBIDDEN`。
-6. 解析 `sub` 后从数据库读取 `app_user\)，每次受保护请求均重新核验：
+6. 解析 `sub` 后从数据库读取 `app_user`，每次受保护请求均重新核验：
    - 用户记录存在；
    - `app_user.role='user'`；
    - `app_user.status='active'`。
@@ -280,7 +280,7 @@ backend/app/
 2. `backend/app/core/config.py`：增加微信 AppID、AppSecret、用户 JWT secret、mock 开关配置；Secret 字段使用 SecretStr。
 3. `backend/.env.example`：列出所有新增环境变量及说明，不包含真实凭据。
 4. `backend/README.md`：补充真实微信登录配置、本地模拟登录使用方式和安全边界。
-5. `.github/workflows/backend-ci.yml`：CI 环境明确为 `APP_ENVIRONMENT=test\)、`APP_WECHAT_MOCK_LOGIN_ENABLED=false\)，设置仅用于自动化测试的 JWT secret；不得加入真实微信 AppSecret。
+5. `.github/workflows/backend-ci.yml`：CI 环境明确为 `APP_ENVIRONMENT=test`、`APP_WECHAT_MOCK_LOGIN_ENABLED=false`，设置仅用于自动化测试的 JWT secret；不得加入真实微信 AppSecret。
 6. 现有 BE-00 / BE-02 配置、数据库连接、日志脱敏和 CI 行为不得回归。
 
 ---
