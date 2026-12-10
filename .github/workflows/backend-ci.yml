@@ -1,0 +1,89 @@
+name: Backend CI
+
+on:
+  push:
+    branches:
+      - "backend/**"
+      - "backend-v1.0"
+    paths:
+      - "backend/**"
+      - "database/schema_v1.0.sql"
+      - "database/migrations/**"
+      - ".github/workflows/backend-ci.yml"
+  pull_request:
+    branches:
+      - "backend-v1.0"
+      - "dev"
+    paths:
+      - "backend/**"
+      - "database/schema_v1.0.sql"
+      - "database/migrations/**"
+      - ".github/workflows/backend-ci.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backend-tests:
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.0.46
+        env:
+          MYSQL_ROOT_PASSWORD: root
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -proot"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=30
+
+    env:
+      APP_DB_HOST: 127.0.0.1
+      APP_DB_PORT: 3306
+      APP_DB_USER: root
+      APP_DB_PASSWORD: root
+      APP_DB_NAME: zhongshen_food
+      APP_ENVIRONMENT: test
+      RUN_DB_INTEGRATION: "1"
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+
+      - name: Wait for MySQL
+        run: |
+          for i in $(seq 1 60); do
+            if mysqladmin ping -h 127.0.0.1 -uroot -proot --silent; then
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "MySQL did not become ready" >&2
+          exit 1
+
+      - name: Install the V1.0 schema and migrations in an isolated database
+        run: |
+          mysql -h 127.0.0.1 -uroot -proot < database/schema_v1.0.sql
+          mysql -h 127.0.0.1 -uroot -proot zhongshen_food < database/migrations/002_add_community_notes_and_favorites.sql
+          mysql -h 127.0.0.1 -uroot -proot zhongshen_food < database/migrations/003_standardize_coordinates_to_gcj02.sql
+          mysql -h 127.0.0.1 -uroot -proot zhongshen_food < database/migrations/004_add_admin_credentials_and_sessions.sql
+
+      - name: Install backend dependencies
+        working-directory: backend
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+
+      - name: Run backend tests
+        working-directory: backend
+        run: pytest -q
