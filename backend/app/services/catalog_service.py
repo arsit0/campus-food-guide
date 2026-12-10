@@ -10,7 +10,7 @@ def numeric(value):
 def restaurant(row):
     fields = ('restaurant_id', 'name', 'address', 'latitude', 'longitude',
               'location_note', 'description', 'cover_image_path', 'distance_m')
-    return {**{key: numeric(row[key]) for key in fields}, 'is_favorited': False}
+    return {**{key: numeric(row[key]) for key in fields}, 'is_favorited': bool(row.get('is_favorited', False))}
 
 
 def dish(row):
@@ -19,7 +19,7 @@ def dish(row):
     summary = ('restaurant_id', 'name', 'address', 'latitude', 'longitude',
                'cover_image_path', 'distance_m')
     return {**{key: numeric(row[key]) for key in fields},
-            'my_score': None, 'is_favorited': False,
+            'my_score': numeric(row.get('my_score')), 'is_favorited': bool(row.get('is_favorited', False)),
             'category': {key: row[key] for key in ('category_id', 'category_name')},
             'restaurant': {key: numeric(row[key]) for key in summary}}
 

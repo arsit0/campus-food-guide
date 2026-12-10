@@ -1,6 +1,6 @@
 # Backend V1.0
 
-This directory contains the BE-00 foundation, BE-02 catalog and BE-03 ordinary-user authentication.
+This directory contains the BE-00 foundation, BE-02 catalog, BE-03 ordinary-user authentication and BE-04 ratings/favorites.
 
 ## Confirmed stack
 
@@ -74,3 +74,18 @@ SQL engine logging hides bound parameters, including OpenID; WeChat request URLs
 
 Before release integration, manually verify two real wx.login() identities using credentials
 configured outside Git. This manual verification is separate from the automated suite.
+
+## BE-04 ratings and favorites
+
+Ordinary-user Bearer authentication is required for POST /api/dishes/{dish_id}/rating,
+POST/DELETE /api/restaurants/{restaurant_id}/favorite and POST/DELETE /api/dishes/{dish_id}/favorite.
+Ratings accept only a JSON numeric score from 1 to 5 with at most two decimal places;
+repeat ratings update the original row. Favorite writes are idempotent and accept no identity fields.
+GET /api/me/favorites requires type=restaurant|dish|note and supports page/page_size;
+note temporarily returns an empty page. Lists sort by favorite created_at DESC then target ID DESC.
+Offline favorites remain in the user's private list and can be removed; POST rejects offline targets.
+
+Catalog GETs support optional ordinary-user Bearer tokens and return real my_score/is_favorited.
+Omitting Authorization keeps anonymous defaults; an invalid/expired/disabled identity returns the
+BE-03 error instead of falling back to anonymous. Category listing is unchanged.
+Details, request/response examples and full regression results are in docs/BE-04_* at repository root.
