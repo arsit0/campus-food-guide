@@ -92,3 +92,10 @@ def get_current_user(request: Request, session: Session = Depends(get_db),
     user = session.scalar(select(model).where(model.user_id == int(claims['sub']))
                           .execution_options(populate_existing=True))
     return check_user(user)
+
+
+def get_optional_current_user(request: Request, session: Session = Depends(get_db),
+                              settings: Settings = Depends(get_settings)):
+    if request.headers.get('authorization') is None:
+        return None
+    return get_current_user(request, session, settings)

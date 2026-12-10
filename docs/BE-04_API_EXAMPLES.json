@@ -1,0 +1,402 @@
+[
+  {
+    "group": "1 评分创建/更新",
+    "method": "POST",
+    "path": "/api/dishes/1265/rating",
+    "headers": {
+      "Authorization": "Bearer [REDACTED]"
+    },
+    "request": {
+      "score": 4.5
+    },
+    "status": 200,
+    "response": {
+      "data": {
+        "dish_id": 1265,
+        "my_score": 4.5,
+        "user_score_average": 4.5,
+        "user_rating_count": 1,
+        "rating_score": 4.083333333333333
+      }
+    }
+  },
+  {
+    "group": "1 评分创建/更新",
+    "method": "POST",
+    "path": "/api/dishes/1265/rating",
+    "headers": {
+      "Authorization": "Bearer [REDACTED]"
+    },
+    "request": {
+      "score": 5
+    },
+    "status": 200,
+    "response": {
+      "data": {
+        "dish_id": 1265,
+        "my_score": 5.0,
+        "user_score_average": 5.0,
+        "user_rating_count": 1,
+        "rating_score": 4.166666666666667
+      }
+    }
+  },
+  {
+    "group": "2 餐厅收藏/取消",
+    "method": "POST",
+    "path": "/api/restaurants/534/favorite",
+    "headers": {
+      "Authorization": "Bearer [REDACTED]"
+    },
+    "request": null,
+    "status": 200,
+    "response": {
+      "data": {
+        "is_favorited": true
+      }
+    }
+  },
+  {
+    "group": "2 餐厅收藏/取消",
+    "method": "DELETE",
+    "path": "/api/restaurants/534/favorite",
+    "headers": {
+      "Authorization": "Bearer [REDACTED]"
+    },
+    "request": null,
+    "status": 200,
+    "response": {
+      "data": {
+        "is_favorited": false
+      }
+    }
+  },
+  {
+    "group": "3 菜品收藏/取消",
+    "method": "POST",
+    "path": "/api/dishes/1265/favorite",
+    "headers": {
+      "Authorization": "Bearer [REDACTED]"
+    },
+    "request": null,
+    "status": 200,
+    "response": {
+      "data": {
+        "is_favorited": true
+      }
+    }
+  },
+  {
+    "group": "3 菜品收藏/取消",
+    "method": "DELETE",
+    "path": "/api/dishes/1265/favorite",
+    "headers": {
+      "Authorization": "Bearer [REDACTED]"
+    },
+    "request": null,
+    "status": 200,
+    "response": {
+      "data": {
+        "is_favorited": false
+      }
+    }
+  },
+  {
+    "group": "3 菜品收藏/取消",
+    "method": "POST",
+    "path": "/api/dishes/1265/favorite",
+    "headers": {
+      "Authorization": "Bearer [REDACTED]"
+    },
+    "request": null,
+    "status": 200,
+    "response": {
+      "data": {
+        "is_favorited": true
+      }
+    }
+  },
+  {
+    "group": "4 我的收藏分页",
+    "method": "GET",
+    "path": "/api/me/favorites?type=dish&page=1&page_size=20",
+    "headers": {
+      "Authorization": "Bearer [REDACTED]"
+    },
+    "request": null,
+    "status": 200,
+    "response": {
+      "data": {
+        "items": [
+          {
+            "dish_id": 1265,
+            "dish_name": "be04_078b2fbe98e60",
+            "description": null,
+            "price": null,
+            "image_path": null,
+            "initial_score": 4.0,
+            "user_score_average": 5.0,
+            "user_rating_count": 1,
+            "rating_score": 4.166666666666667,
+            "my_score": 5.0,
+            "is_favorited": true,
+            "category": {
+              "category_id": 272,
+              "category_name": "be04_078b2fbe98e6"
+            },
+            "restaurant": {
+              "restaurant_id": 534,
+              "name": "be04_078b2fbe98e60",
+              "address": "test",
+              "latitude": 22.799534,
+              "longitude": 113.95991,
+              "cover_image_path": null,
+              "distance_m": 0.0
+            }
+          }
+        ]
+      },
+      "meta": {
+        "page": 1,
+        "page_size": 20,
+        "total": 1,
+        "total_pages": 1
+      }
+    }
+  },
+  {
+    "group": "4 我的收藏分页",
+    "method": "GET",
+    "path": "/api/me/favorites?type=restaurant&page=1&page_size=20",
+    "headers": {
+      "Authorization": "Bearer [REDACTED]"
+    },
+    "request": null,
+    "status": 200,
+    "response": {
+      "data": {
+        "items": []
+      },
+      "meta": {
+        "page": 1,
+        "page_size": 20,
+        "total": 0,
+        "total_pages": 0
+      }
+    }
+  },
+  {
+    "group": "4 我的收藏分页",
+    "method": "GET",
+    "path": "/api/me/favorites?type=note&page=1&page_size=20",
+    "headers": {
+      "Authorization": "Bearer [REDACTED]"
+    },
+    "request": null,
+    "status": 200,
+    "response": {
+      "data": {
+        "items": []
+      },
+      "meta": {
+        "page": 1,
+        "page_size": 20,
+        "total": 0,
+        "total_pages": 0
+      }
+    }
+  },
+  {
+    "group": "5 匿名/本人/其他用户个性化",
+    "method": "GET",
+    "path": "/api/dishes/1265",
+    "headers": {},
+    "request": null,
+    "status": 200,
+    "response": {
+      "data": {
+        "dish_id": 1265,
+        "dish_name": "be04_078b2fbe98e60",
+        "description": null,
+        "price": null,
+        "image_path": null,
+        "initial_score": 4.0,
+        "user_score_average": 5.0,
+        "user_rating_count": 1,
+        "rating_score": 4.166666666666667,
+        "my_score": null,
+        "is_favorited": false,
+        "category": {
+          "category_id": 272,
+          "category_name": "be04_078b2fbe98e6"
+        },
+        "restaurant": {
+          "restaurant_id": 534,
+          "name": "be04_078b2fbe98e60",
+          "address": "test",
+          "latitude": 22.799534,
+          "longitude": 113.95991,
+          "cover_image_path": null,
+          "distance_m": 0.0
+        }
+      }
+    }
+  },
+  {
+    "group": "5 匿名/本人/其他用户个性化",
+    "method": "GET",
+    "path": "/api/dishes/1265",
+    "headers": {
+      "Authorization": "Bearer [REDACTED]"
+    },
+    "request": null,
+    "status": 200,
+    "response": {
+      "data": {
+        "dish_id": 1265,
+        "dish_name": "be04_078b2fbe98e60",
+        "description": null,
+        "price": null,
+        "image_path": null,
+        "initial_score": 4.0,
+        "user_score_average": 5.0,
+        "user_rating_count": 1,
+        "rating_score": 4.166666666666667,
+        "my_score": 5.0,
+        "is_favorited": true,
+        "category": {
+          "category_id": 272,
+          "category_name": "be04_078b2fbe98e6"
+        },
+        "restaurant": {
+          "restaurant_id": 534,
+          "name": "be04_078b2fbe98e60",
+          "address": "test",
+          "latitude": 22.799534,
+          "longitude": 113.95991,
+          "cover_image_path": null,
+          "distance_m": 0.0
+        }
+      }
+    }
+  },
+  {
+    "group": "5 匿名/本人/其他用户个性化",
+    "method": "GET",
+    "path": "/api/dishes/1265",
+    "headers": {
+      "Authorization": "Bearer [REDACTED]"
+    },
+    "request": null,
+    "status": 200,
+    "response": {
+      "data": {
+        "dish_id": 1265,
+        "dish_name": "be04_078b2fbe98e60",
+        "description": null,
+        "price": null,
+        "image_path": null,
+        "initial_score": 4.0,
+        "user_score_average": 5.0,
+        "user_rating_count": 1,
+        "rating_score": 4.166666666666667,
+        "my_score": null,
+        "is_favorited": false,
+        "category": {
+          "category_id": 272,
+          "category_name": "be04_078b2fbe98e6"
+        },
+        "restaurant": {
+          "restaurant_id": 534,
+          "name": "be04_078b2fbe98e60",
+          "address": "test",
+          "latitude": 22.799534,
+          "longitude": 113.95991,
+          "cover_image_path": null,
+          "distance_m": 0.0
+        }
+      }
+    }
+  },
+  {
+    "group": "6 认证/校验/不可见对象错误",
+    "method": "POST",
+    "path": "/api/dishes/1265/rating",
+    "headers": {},
+    "request": {
+      "score": 4
+    },
+    "status": 401,
+    "response": {
+      "error": {
+        "code": "AUTH_REQUIRED",
+        "message": "需要登录",
+        "details": {}
+      },
+      "request_id": "21b7b9353a1b4d04a465efcbea437e08"
+    }
+  },
+  {
+    "group": "6 认证/校验/不可见对象错误",
+    "method": "GET",
+    "path": "/api/dishes/1265",
+    "headers": {
+      "Authorization": "Bearer [REDACTED]"
+    },
+    "request": null,
+    "status": 401,
+    "response": {
+      "error": {
+        "code": "AUTH_INVALID",
+        "message": "登录凭据无效",
+        "details": {}
+      },
+      "request_id": "52fb0cc1506348b9bb1acb2e55b63453"
+    }
+  },
+  {
+    "group": "6 认证/校验/不可见对象错误",
+    "method": "POST",
+    "path": "/api/dishes/1265/rating",
+    "headers": {
+      "Authorization": "Bearer [REDACTED]"
+    },
+    "request": {
+      "score": 1.234
+    },
+    "status": 400,
+    "response": {
+      "error": {
+        "code": "VALIDATION_ERROR",
+        "message": "请求参数不合法",
+        "details": {
+          "fields": [
+            {
+              "field": "score",
+              "type": "value_error"
+            }
+          ]
+        }
+      },
+      "request_id": "28219d5d7391467baffe62ef3481fd4b"
+    }
+  },
+  {
+    "group": "6 认证/校验/不可见对象错误",
+    "method": "POST",
+    "path": "/api/dishes/1268/favorite",
+    "headers": {
+      "Authorization": "Bearer [REDACTED]"
+    },
+    "request": null,
+    "status": 404,
+    "response": {
+      "error": {
+        "code": "NOT_FOUND",
+        "message": "资源不存在",
+        "details": {}
+      },
+      "request_id": "b06ed97a79e84893aec66e677ec37bf7"
+    }
+  }
+]

@@ -6,6 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.api.health import router as health_router
 from app.api.catalog import router as catalog_router
 from app.api.auth import router as auth_router
+from app.api.engagement import router as engagement_router
 from app.core.config import get_settings
 from app.core.errors import install_exception_handlers
 from app.core.logging_config import configure_logging
@@ -44,3 +45,4 @@ install_exception_handlers(app)
 app.include_router(health_router)
 app.include_router(catalog_router)
 app.include_router(auth_router)
+app.include_router(engagement_router)

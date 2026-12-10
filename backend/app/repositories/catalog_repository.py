@@ -31,8 +31,9 @@ def escape_like(value: str) -> str:
 
 
 class CatalogRepository:
-    def __init__(self, session: Session):
+    def __init__(self, session: Session, user_id: int | None = None):
         self.session = session
+        self.user_id = user_id
 
     def rows(self, sql, **params):
         return self.session.execute(text(sql), dict(
@@ -41,9 +42,18 @@ class CatalogRepository:
 
     def dishes(self, *, channel='latest', page=1, page_size=20,
                category_id=None, dish_id=None, restaurant_id=None, keyword=None,
-               all_items=False):
-        where = [VISIBLE]
+               all_items=False, favorite_list=False):
+        where = [VISIBLE] if not favorite_list else ['df.user_id=:user_id']
         params = {}
+        personal_fields = 'NULL my_score, FALSE is_favorited'
+        joins = ''
+        if self.user_id is not None:
+            params['user_id'] = self.user_id
+            personal_fields = 'mine.score my_score, (df.user_id IS NOT NULL) is_favorited'
+            joins = ''' LEFT JOIN dish_rating mine ON mine.dish_id=d.dish_id AND mine.user_id=:user_id
+                LEFT JOIN dish_favorite df ON df.dish_id=d.dish_id AND df.user_id=:user_id'''
+        elif favorite_list:
+            raise ValueError('Favorite lists require a user')
         for key, value, column in [('category_id', category_id, 'd.category_id'),
                                    ('dish_id', dish_id, 'd.dish_id'),
                                    ('restaurant_id', restaurant_id, 'd.restaurant_id')]:
@@ -56,8 +66,8 @@ class CatalogRepository:
             where.append("(d.dish_name LIKE :keyword ESCAPE '!' OR "
                          "(c.status='active' AND c.category_name LIKE :keyword ESCAPE '!'))")
             params['keyword'] = escape_like(keyword)
-        source = DISH_FROM + ' WHERE ' + ' AND '.join(where)
-        fields = f'{DISH_FIELDS}, {SCORE} rating_score, {DISTANCE} distance_m'
+        source = DISH_FROM + joins + ' WHERE ' + ' AND '.join(where)
+        fields = f'{DISH_FIELDS}, {SCORE} rating_score, {DISTANCE} distance_m, {personal_fields}'
         if channel == 'recommend':
             sql = (f'SELECT * FROM (SELECT {fields} {source} ORDER BY RAND() LIMIT 30) candidates '
                    'ORDER BY rating_score IS NULL, rating_score DESC, user_rating_count DESC, dish_id ASC')
@@ -66,7 +76,8 @@ class CatalogRepository:
                   'latest': 'd.created_at DESC, d.dish_id DESC',
                   'cheap': 'd.price IS NULL, d.price ASC, d.dish_id ASC',
                   'search': 'd.dish_name ASC, d.dish_id ASC',
-                  'detail': 'd.dish_id ASC'}
+                  'detail': 'd.dish_id ASC',
+                  'favorites': 'df.created_at DESC, d.dish_id DESC'}
         total = self.rows('SELECT COUNT(*) total ' + source, **params)[0]['total']
         sql = f'SELECT {fields} {source} ORDER BY {orders[channel]}'
         if not all_items:
@@ -74,19 +85,29 @@ class CatalogRepository:
             params.update(limit=page_size, offset=(page-1)*page_size)
         return self.rows(sql, **params), total
 
-    def restaurants(self, *, page=1, page_size=20, restaurant_id=None, keyword=None):
-        where = "r.status='active'"
+    def restaurants(self, *, page=1, page_size=20, restaurant_id=None, keyword=None, favorite_list=False):
+        where = "r.status='active'" if not favorite_list else 'f.user_id=:user_id'
         params = {}
+        joins = ''
+        personal_fields = 'FALSE is_favorited'
+        if self.user_id is not None:
+            params['user_id'] = self.user_id
+            joins = ' LEFT JOIN favorite f ON f.restaurant_id=r.restaurant_id AND f.user_id=:user_id'
+            personal_fields = '(f.user_id IS NOT NULL) is_favorited'
+        elif favorite_list:
+            raise ValueError('Favorite lists require a user')
         if restaurant_id is not None:
             where += ' AND r.restaurant_id=:restaurant_id'
             params['restaurant_id'] = restaurant_id
         if keyword is not None:
             where += " AND r.name LIKE :keyword ESCAPE '!'"
             params['keyword'] = escape_like(keyword)
-        source = 'FROM restaurant r WHERE ' + where
+        source = 'FROM restaurant r' + joins + ' WHERE ' + where
         total = self.rows('SELECT COUNT(*) total ' + source, **params)[0]['total']
         order = 'r.name ASC, r.restaurant_id ASC' if keyword is not None else 'distance_m ASC, r.restaurant_id ASC'
-        rows = self.rows(f'SELECT {RESTAURANT_FIELDS}, {DISTANCE} distance_m {source} '
+        if favorite_list:
+            order = 'f.created_at DESC, r.restaurant_id DESC'
+        rows = self.rows(f'SELECT {RESTAURANT_FIELDS}, {DISTANCE} distance_m, {personal_fields} {source} '
                          f'ORDER BY {order} LIMIT :limit OFFSET :offset',
                          **params, limit=page_size, offset=(page-1)*page_size)
         return rows, total
