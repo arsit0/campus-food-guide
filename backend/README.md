@@ -1,6 +1,6 @@
 # Backend V1.0
 
-This directory contains the BE-00 foundation, BE-02 catalog, BE-03 ordinary-user authentication, BE-04 ratings/favorites and BE-08a administrator authentication.
+This directory contains the BE-00 foundation, BE-02 catalog, BE-03 ordinary-user authentication, BE-04 ratings/favorites, BE-08a administrator authentication and BE-08b phase-one restaurant/dish management.
 
 ## Confirmed stack
 
@@ -110,9 +110,31 @@ GET /api/admin/me validates the admin Bearer session and returns user_id/usernam
 POST /api/admin/auth/logout revokes only the current session. Disabled credentials/users or
 lost admin roles revoke all sessions when detected; re-enabling does not revive revoked tokens.
 Admin tokens cannot authenticate ordinary-user writes, and ordinary-user JWTs cannot authenticate
-protected administrator routes. There is no refresh, public password reset or BE-08b business API.
+protected administrator routes. The auth module provides no refresh or public password reset API.
 
 Future admin routes must use Depends(get_current_admin, scope='function') and share the get_db
 Session without committing early. Identity locks are acquired before session locks and held
 through the endpoint; dependency teardown commits before a successful response is sent.
 AdminAuthService.revoke_all_admin_sessions(user_id) is available for later operator/disable flows.
+
+## BE-08b phase one: official restaurants and dishes
+
+GET /api/admin/restaurants, GET/PATCH /api/admin/restaurants/{restaurant_id},
+GET /api/admin/dishes and GET/PATCH /api/admin/dishes/{dish_id} require an administrator token.
+Responses use the complete AdminRestaurant/AdminDish fields in API_CONTRACT_V1.0 section 3.5.
+Lists support optional status=active|offline and standard page/page_size (1/20, maximum 100).
+Omitting status returns both states. Dish lists also support restaurant_id and category_id.
+Results have stable primary-key ascending order and count only matching records.
+
+PATCH accepts only the contract's editable fields and requires at least one field. Omitted fields
+remain unchanged; nullable fields can be cleared explicitly with null. Coordinates must be supplied
+as a pair of finite JSON numbers in GCJ-02. Numeric capacity/precision and text lengths follow the
+existing columns; unrepresentable values are rejected instead of silently rounded or truncated.
+Dish restaurant/category references must exist; existing offline references are allowed.
+updated_by comes from the authenticated administrator; import_code and creation/audit fields
+cannot be supplied. Restaurant offline changes do not cascade to dish states.
+
+Business code only flushes; get_current_admin with function scope owns commit/rollback and retains
+the identity/session locks until the endpoint finishes. No changes to public user APIs or migrations.
+Reviews, submissions, notes, category CRUD and uploads are outside this phase.
+See docs/BE-08B_PHASE1_FRONTEND_GUIDE.md and the matching implementation/test reports and API examples.
