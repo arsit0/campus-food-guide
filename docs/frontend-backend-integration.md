@@ -1,3 +1,10 @@
+> **历史交接资料（非 V1.0 接口依据）**  
+> 本文包含早期候选 API（/v1）、旧 Store/Food 数据模型、笔记编辑/话题/餐厅菜品关联、周边检索及步行路线等方案。它们与当前已冻结的 V1.0 产品和接口契约存在冲突。  
+>   
+> 当前前后端实施必须遵循 [V1.0 统一开发基线](V1.0_DEVELOPMENT_BASELINE.md)、[API_CONTRACT_V1.0](API_CONTRACT_V1.0.md) 和 [后端 V1.0 模块实施计划](BACKEND_V1.0_IMPLEMENTATION_PLAN.md)。本文件仅保留作历史审查和前端原型追溯，不得据此新增或实现接口。  
+>   
+> ---
+>
 # Campus Food Guide 前后端联调总文档
 
 审查日期 2026-12-05。依据本地 `dev` 工作区。本文记录实装基线和候选契约。[第二版需求](frontend-v2-api-requirements.md) 保留供追溯。业务接口均待后端确认，本地后端只有说明及占位文件。
