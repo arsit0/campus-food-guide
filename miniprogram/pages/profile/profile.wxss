@@ -1,0 +1,9 @@
+.profile-header { display:flex; align-items:center; gap:22rpx; background:#f1e6d5; padding:30rpx; border-radius:24rpx; }
+.avatar { display:grid; place-items:center; background:#fff8ed; border-radius:50%; width:112rpx; height:112rpx; flex:none; }
+.avatar image { width:62rpx; height:62rpx; }
+.menu { margin-top:25rpx; border:1rpx solid #eee6d9; border-radius:23rpx; background:#fffdf8; padding:0 20rpx; }
+.menu-row { min-height:84rpx; display:flex; align-items:center; justify-content:space-between; gap:12rpx; border-bottom:1rpx solid #eee6d9; font-weight:600; }
+.menu-row:last-child { border-bottom:0; }
+.menu-row text:last-child { color:#726657; font-size:25rpx; font-weight:400; }
+.recent-heading { display:flex; justify-content:space-between; align-items:center; }
+.recent-note { margin:9rpx 0 13rpx; }

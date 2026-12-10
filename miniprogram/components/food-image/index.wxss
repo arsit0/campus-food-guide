@@ -1,0 +1,3 @@
+:host,.photo { display:block; width:100%; height:100%; }
+.placeholder { height:100%; width:100%; background:#eee3d3; color:#746452; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:12rpx; font-size:22rpx; }
+.plate { width:64rpx; height:64rpx; }

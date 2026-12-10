@@ -1,0 +1,8 @@
+.dish { display:flex; align-items:center; gap:14rpx; padding:12rpx; border:1rpx solid #eee6d9; background:#fffdf8; border-radius:18rpx; margin-top:13rpx; }
+.thumb { width:110rpx; height:100rpx; border-radius:12rpx; overflow:hidden; flex:none; }
+.info { flex:1; min-width:0; }
+.title { font-size:29rpx; font-weight:700; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.tags { margin-top:7rpx; color:#716458; font-size:22rpx; }
+.price { font-size:24rpx; color:#a43726; white-space:nowrap; }
+.chevron { color:#8c7564; }
+.tapped { opacity:.75; }

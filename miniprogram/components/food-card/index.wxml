@@ -1,0 +1,17 @@
+<view class="card" bindtap="open" hover-class="pressed">
+  <view class="cover" style="height:{{food.imageHeight}}rpx">
+    <food-image src="{{food.coverImage}}" alt="{{food.name}}" />
+    <view aria-role="button" class="save {{saved ? 'is-saved' : ''}}" catchtap="favorite" aria-label="{{saved ? '取消收藏' : '收藏'}}{{food.name}}">
+      <image src="/assets/icons/bookmark-{{saved ? 'on' : 'off'}}.svg" mode="aspectFit" />
+    </view>
+  </view>
+  <view class="body">
+    <view class="name">{{food.name}}</view>
+    <view class="shop" catchtap="open">{{food.shopName}} ›</view>
+    <view class="description">{{food.description}}</view>
+    <view class="meta"><text class="price">{{food.dishPriceLabel}}</text><text>{{food.distance}}</text></view>
+    <view class="chips">
+      <text wx:for="{{food.tags}}" wx:key="*this" class="tag" data-tag="{{item}}" catchtap="tag">{{item}}</text>
+    </view>
+  </view>
+</view>

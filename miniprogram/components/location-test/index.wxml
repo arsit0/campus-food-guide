@@ -1,0 +1,20 @@
+<view class="test">
+  <button class="trigger" bindtap="toggle">{{open ? '收起定位精度测试' : '定位精度测试'}}</button>
+  <view wx:if="{{open}}">
+    <view class="caption">目标经度 {{target.longitudeText}}，纬度 {{target.latitudeText}}</view>
+    <view class="caption">目标暂按 GCJ-02 处理。直线距离基于未核验的测试点。最近 5 次成功结果仅保留在本页。</view>
+    <button class="measure" bindtap="measure" loading="{{busy}}" disabled="{{busy}}">{{samples.length ? '重新定位' : '获取当前位置'}}</button>
+    <view wx:if="{{needsPrivacy}}">
+      <view class="caption">定位仅用于展示精度及计算直线距离。你可以先查看微信隐私保护指引。</view>
+      <button class="secondary" bindtap="privacyContract">查看隐私保护指引</button>
+      <button class="secondary" open-type="agreePrivacyAuthorization" bindagreeprivacyauthorization="agree">同意并继续定位</button>
+    </view>
+    <view wx:if="{{error}}" class="error">{{error}}</view>
+    <button wx:if="{{needsSettings}}" class="secondary" bindtap="settings">打开授权设置</button>
+    <view wx:for="{{samples}}" wx:key="sequence" class="sample">
+      <view class="sample-head"><text>第 {{item.sequence}} 次 · {{item.time}}</text><text>{{item.distance}}</text></view>
+      <view>经度 {{item.longitude}}，纬度 {{item.latitude}}</view>
+      <view>accuracy {{item.accuracy}} · horizontalAccuracy {{item.horizontalAccuracy}}</view>
+    </view>
+  </view>
+</view>

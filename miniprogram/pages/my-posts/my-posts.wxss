@@ -1,0 +1,2 @@
+.manage-head { display:flex; justify-content:space-between; align-items:center; gap:12rpx; margin-bottom:20rpx; }
+.manage-note { display:block; margin-bottom:14rpx; }

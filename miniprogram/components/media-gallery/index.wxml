@@ -1,0 +1,6 @@
+<view wx:if="{{images.length}}" class="gallery">
+  <swiper class="slides" current="{{current}}" circular="{{images.length > 1}}" bindchange="update">
+    <swiper-item wx:for="{{images}}" wx:key="*this" data-index="{{index}}" bindtap="preview"><food-image src="{{item}}" alt="{{label}}" eager="{{index < 2}}" /></swiper-item>
+  </swiper>
+  <view wx:if="{{images.length > 1}}" class="count">{{current + 1}} / {{images.length}}</view>
+</view>

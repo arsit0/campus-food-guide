@@ -1,0 +1,11 @@
+<view class="shell tab-page">
+  <view class="page-title display">校园笔记</view>
+  <view class="subtitle">探店体验与美食分享</view>
+  <view class="community-note"><text class="local-flag">仅本机可见</text><text class="demo">{{count}} 篇笔记</text></view>
+  <view wx:if="{{count}}" class="waterfall">
+    <view wx:for="{{columns}}" wx:for-item="column" wx:key="id" class="column">
+      <post-card wx:for="{{column.items}}" wx:key="id" post="{{item}}" />
+    </view>
+  </view>
+  <empty-state wx:else title="还没有探店笔记" description="记录你喜欢的那一口" action="写第一篇笔记" bind:action="compose" />
+</view>

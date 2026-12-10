@@ -1,0 +1,5 @@
+<view class="shell">
+  <view class="manage-head"><text class="local-flag">仅本机可见</text><button class="button-soft" bindtap="compose">{{draft ? '继续写草稿' : '写笔记'}}</button></view>
+  <post-card wx:for="{{items}}" wx:key="id" class="manage-note" post="{{item}}" compact="{{true}}" />
+  <empty-state wx:if="{{!items.length}}" title="暂未发布笔记" description="发布后可在笔记详情里编辑或删除" />
+</view>

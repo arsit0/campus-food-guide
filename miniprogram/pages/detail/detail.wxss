@@ -1,0 +1,14 @@
+.dish-head { display:flex; justify-content:space-between; align-items:baseline; gap:12rpx; }
+.food-title { margin:7rpx 0; font-size:49rpx; min-width:0; }
+.detail-category,.detail-price { color:#a43726; font-weight:700; }
+.detail-price { font-size:34rpx; flex:none; }
+.detail-price text { font-size:23rpx; font-weight:400; }
+.detail-note { margin-top:4rpx; }
+.tag-list { margin-top:14rpx; }
+.store-section { margin-top:29rpx; }
+.store-card { display:flex; align-items:center; gap:15rpx; border:1rpx solid #eee5d8; background:#fffdf8; border-radius:21rpx; padding:14rpx; margin-top:13rpx; }
+.store-thumb { width:146rpx; height:150rpx; flex:none; overflow:hidden; border-radius:14rpx; }
+.store-copy { flex:1; min-width:0; }
+.store-name { font-size:31rpx; font-weight:700; }
+.store-meta { color:#716458; font-size:23rpx; margin-top:5rpx; line-height:1.4; }
+.store-arrow { color:#915746; font-size:36rpx; padding-right:4rpx; }

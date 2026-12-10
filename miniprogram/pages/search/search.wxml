@@ -1,0 +1,38 @@
+<view class="shell">
+  <view class="search-row">
+    <view class="search-field"><image src="/assets/icons/search.svg" mode="aspectFit" />
+      <input value="{{keyword}}" focus="{{focus}}" bindinput="input" bindconfirm="submit" maxlength="60" confirm-type="search" placeholder="搜索美食、店铺、菜系……" />
+      <text wx:if="{{keyword || tag}}" bindtap="reset" class="clear" aria-role="button" aria-label="清除搜索">×</text>
+    </view>
+    <button class="search-button" bindtap="submit">搜索</button>
+  </view>
+  <scroll-view class="scrollline result-categories" scroll-x show-scrollbar="{{false}}">
+    <text wx:for="{{categories}}" wx:key="*this" class="pill {{category === item ? 'active' : ''}}" data-value="{{item}}" bindtap="selectCategory">{{item}}</text>
+  </scroll-view>
+  <view wx:if="{{!searched}}">
+    <view class="section" wx:if="{{history.length}}">
+      <view class="between"><text class="section-title">搜索历史</text><text class="quiet" bindtap="clearHistory" aria-role="button">清空</text></view>
+      <view class="terms"><text wx:for="{{history}}" wx:key="*this" class="pill term" data-term="{{item}}" bindtap="useTerm">{{item}}</text></view>
+    </view>
+    <view class="section">
+      <view class="section-title">热门搜索</view>
+      <view class="terms"><text wx:for="{{hot}}" wx:key="*this" class="pill term" data-term="{{item}}" bindtap="useTerm">{{item}}</text></view>
+    </view>
+  </view>
+  <view wx:else class="results">
+    <view class="between"><text class="section-title">{{tag || '搜索结果'}}</text><text class="demo">{{results.length + stores.length}} 条结果</text></view>
+    <view class="demo results-note">{{demoNote}}</view>
+    <view wx:for="{{results}}" wx:key="id" class="row-card" data-id="{{item.id}}" bindtap="open" hover-class="tap-dim">
+      <view class="thumb"><food-image src="{{item.coverImage}}" alt="{{item.name}}" /></view>
+      <view class="row-text"><view class="row-name">{{item.name}}</view><view class="row-meta">{{item.shopName}} · {{item.category}} · {{item.dishPriceLabel}}</view></view>
+    </view>
+    <view wx:if="{{stores.length}}" class="section">
+      <view class="section-title">门店</view>
+      <view wx:for="{{stores}}" wx:key="id" class="row-card" data-id="{{item.id}}" bindtap="openStore" hover-class="tap-dim">
+        <view class="thumb"><food-image src="{{item.coverImage}}" alt="门店配图" /></view>
+        <view class="row-text"><view class="row-name">{{item.name}}</view><view class="row-meta">{{item.address}}</view></view><text>›</text>
+      </view>
+    </view>
+    <empty-state wx:if="{{!results.length && !stores.length}}" title="没搜到这道美食" description="试试菜名、店名，或切换分类" action="重置搜索" bind:action="reset" />
+  </view>
+</view>

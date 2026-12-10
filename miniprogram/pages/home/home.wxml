@@ -1,0 +1,40 @@
+<view class="masthead" style="padding-top:{{top}}px">
+  <view class="masthead-inner" style="height:{{header}}px">
+    <image class="brand-icon" src="/assets/icons/plate.svg" mode="aspectFit" />
+    <text class="brand display">{{brand}}</text>
+    <view class="campus" bindtap="chooseCampus" hover-class="tap-dim" aria-role="button">
+      <image src="/assets/icons/pin.svg" mode="aspectFit" /><text>{{campuses[campus]}}⌄</text>
+    </view>
+  </view>
+</view>
+<view class="shell tab-page home">
+  <view class="search-launch" bindtap="openSearch" hover-class="tap-dim" aria-role="button">
+    <image src="/assets/icons/search.svg" mode="aspectFit" />
+    <text>搜索美食、店铺、菜系……</text>
+  </view>
+  <view class="channels">
+    <view wx:for="{{channels}}" wx:key="*this" class="channel {{channel === item ? 'active' : ''}}" data-value="{{item}}" bindtap="chooseChannel" aria-role="button">{{item}}</view>
+  </view>
+  <scroll-view class="scrollline categories" scroll-x show-scrollbar="{{false}}">
+    <text wx:for="{{categories}}" wx:key="*this" data-value="{{item}}" class="pill {{category === item ? 'active' : ''}}" bindtap="chooseCategory" aria-role="button">{{item}}</text>
+  </scroll-view>
+  <view wx:if="{{featured && channel === '推荐' && category === '全部' && !tag}}" class="feature" bindtap="openFeatured" hover-class="tap-dim" aria-role="button">
+    <view class="feature-copy">
+      <view class="feature-kicker">今日推荐</view>
+      <view class="feature-title display">今天吃点好的</view>
+      <view class="feature-link">{{featured.name}}　↗</view>
+    </view>
+    <view class="feature-image"><food-image src="{{featured.coverImage}}" alt="{{featured.name}}" eager="{{true}}" /></view>
+  </view>
+  <post-card wx:if="{{latestNote}}" class="home-note" post="{{latestNote}}" compact="{{true}}" />
+  <view class="feed-heading"><text class="section-title">{{channel === '推荐' ? '校园食单' : channel === '附近' ? '离你最近' : channel === '平价' ? '按单价浏览' : '最近上新'}}</text><text class="feed-count">{{total}} 道美食</text></view>
+  <view class="demo feed-note">{{demoNote}}</view>
+  <text wx:if="{{tag}}" class="pill active tag-filter" bindtap="clearTag">{{tag}} ×</text>
+  <view wx:if="{{total}}" class="waterfall">
+    <view wx:for="{{columns}}" wx:for-item="column" wx:key="id" class="column">
+      <food-card wx:for="{{column.items}}" wx:key="id" class="card-appear" food="{{item}}" saved="{{saved[item.id]}}" bind:open="openFood" bind:favorite="favorite" bind:tag="chooseTag" />
+    </view>
+  </view>
+  <empty-state wx:else title="这一栏暂时是空的" description="换个分类找找想吃的" action="查看全部" bind:action="clearFilters" />
+  <view wx:if="{{total}}" class="center-note">{{loading ? '正在加载…' : hasMore ? '继续上滑，看看更多' : '这份食单看到底了'}}</view>
+</view>

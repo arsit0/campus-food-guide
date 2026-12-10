@@ -1,0 +1,52 @@
+<empty-state wx:if="{{unavailable}}" title="这篇笔记已无法编辑" description="返回上一页查看其他笔记" />
+<view wx:elif="{{picker}}" class="shell picker">
+  <view class="edit-between"><text class="section-title">{{picker === 'store' ? '关联门店' : '关联菜品'}}</text><button class="button-soft" bindtap="closePicker">返回编辑</button></view>
+  <input class="picker-input" value="{{query}}" bindinput="filterPicker" placeholder="{{picker === 'store' ? '搜索店名或地址' : '搜索本店菜品'}}" />
+  <button class="button-soft clear-link" data-id="" bindtap="chooseLink">不关联{{picker === 'store' ? '门店' : '菜品'}}</button>
+  <view wx:for="{{options}}" wx:key="id" class="row-card picker-row" data-id="{{item.id}}" bindtap="chooseLink" hover-class="tap-dim">
+    <view class="row-text"><view class="row-name">{{item.name}}</view><view class="row-meta">{{picker === 'store' ? item.address : item.dishPriceLabel}}</view></view><text>›</text>
+  </view>
+  <empty-state wx:if="{{!options.length}}" title="没有找到匹配项" description="试试缩短关键词" />
+</view>
+<view wx:else class="shell compose">
+  <view class="edit-between"><text class="page-title display">{{id ? '编辑笔记' : '写美食笔记'}}</text><text class="local-flag">仅本机可见</text></view>
+  <view wx:if="{{restored}}" class="demo restored">已恢复本机草稿</view>
+  <view class="edit-section">
+    <view class="edit-between"><text class="edit-label">图片</text><text class="demo">{{form.images.length}} / {{limits.images}}</text></view>
+    <view class="image-grid">
+      <view wx:for="{{form.images}}" wx:key="*this" class="image-cell {{selectedImage === index ? 'selected-image' : ''}}">
+        <view class="pic" data-index="{{index}}" bindtap="selectImage"><food-image src="{{item}}" alt="笔记配图" /></view>
+        <button class="remove-pic" aria-label="删除图片" data-index="{{index}}" catchtap="deleteImage" disabled="{{working || submitting || publishedId}}">×</button>
+        <text wx:if="{{!index}}" class="cover-label">封面</text>
+      </view>
+      <view wx:if="{{form.images.length < limits.images}}" class="add-photo" bindtap="pickImages" aria-role="button" aria-label="添加图片">
+        <text>＋</text><text>{{working ? '保存中' : '添加图片'}}</text>
+      </view>
+    </view>
+    <view wx:if="{{form.images.length > 1}}" class="reorder">
+      <text>第 {{selectedImage + 1}} 张</text>
+      <button class="button-soft" data-step="-1" disabled="{{selectedImage === 0 || submitting || publishedId}}" bindtap="moveImage">前移</button>
+      <button class="button-soft" data-step="1" disabled="{{selectedImage === form.images.length - 1 || submitting || publishedId}}" bindtap="moveImage">后移</button>
+    </view>
+  </view>
+  <view class="edit-section writing">
+    <view class="edit-between"><label class="edit-label" for="title">标题</label><text class="demo">{{form.title.length}} / {{limits.title}}</text></view>
+    <input id="title" value="{{form.title}}" maxlength="{{limits.title}}" data-field="title" bindinput="input" disabled="{{submitting || publishedId}}" placeholder="给你的美食发现起个标题。" />
+    <view class="edit-between body-head"><label class="edit-label" for="body">正文</label><text class="demo">{{form.body.length}} / {{limits.body}}</text></view>
+    <textarea id="body" class="body-input" value="{{form.body}}" maxlength="{{limits.body}}" data-field="body" bindinput="input" cursor-spacing="28" auto-height disabled="{{submitting || publishedId}}" placeholder="分享一下这道美食的味道、价格和探店体验吧……" />
+  </view>
+  <view class="edit-section">
+    <view class="edit-between"><text class="edit-label">话题</text><text class="demo">可选 · {{form.topics.length}} / {{limits.topics}}</text></view>
+    <view class="topic-list"><text wx:for="{{topics}}" wx:key="*this" class="pill {{chosen[item] ? 'active' : ''}}" data-topic="{{item}}" bindtap="toggleTopic"># {{item}}</text></view>
+  </view>
+  <view class="edit-section associations">
+    <view class="edit-between"><text class="edit-label">关联门店与菜品</text><text class="demo">可选</text></view>
+    <view class="link-row" data-kind="store" bindtap="openPicker" aria-role="button"><text>门店</text><text>{{store ? store.name : '选择门店'}} ›</text></view>
+    <view class="link-row {{store ? '' : 'link-disabled'}}" data-kind="dish" bindtap="openPicker" aria-role="button" aria-disabled="{{!store}}"><text>菜品</text><text>{{dish ? dish.name : store ? '选择本店菜品' : '请先选择门店'}} ›</text></view>
+  </view>
+  <view wx:if="{{error}}" class="form-error" aria-role="alert">{{error}}</view>
+  <view class="edit-actions">
+    <button wx:if="{{!publishedId}}" class="button-soft" bindtap="save" disabled="{{working || submitting}}">保存草稿</button>
+    <button class="button-primary" bindtap="submit" disabled="{{working || submitting}}" loading="{{submitting}}">{{publishedId ? '查看笔记' : id ? '保存修改' : '发布笔记'}}</button>
+  </view>
+</view>

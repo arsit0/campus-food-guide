@@ -1,0 +1,55 @@
+-- 中深觅食迁移 004 结构核验：管理员凭据与管理端会话
+-- 只读查询，不修改任何数据。先 USE zhongshen_food。
+
+-- 1. 两张新表必须存在，且使用 InnoDB。
+SELECT TABLE_NAME, ENGINE, TABLE_COLLATION
+FROM information_schema.TABLES
+WHERE TABLE_SCHEMA = DATABASE()
+  AND TABLE_NAME IN ('admin_credential', 'admin_session')
+ORDER BY TABLE_NAME;
+
+-- 2. 核验关键字段。
+SELECT TABLE_NAME, COLUMN_NAME, COLUMN_TYPE, IS_NULLABLE, COLUMN_DEFAULT
+FROM information_schema.COLUMNS
+WHERE TABLE_SCHEMA = DATABASE()
+  AND TABLE_NAME IN ('admin_credential', 'admin_session')
+ORDER BY TABLE_NAME, ORDINAL_POSITION;
+
+-- 3. 核验主键、唯一键和查询索引。
+SELECT TABLE_NAME, INDEX_NAME, NON_UNIQUE, SEQ_IN_INDEX, COLUMN_NAME
+FROM information_schema.STATISTICS
+WHERE TABLE_SCHEMA = DATABASE()
+  AND TABLE_NAME IN ('admin_credential', 'admin_session')
+ORDER BY TABLE_NAME, INDEX_NAME, SEQ_IN_INDEX;
+
+-- 4. 核验外键。
+SELECT
+    TABLE_NAME,
+    CONSTRAINT_NAME,
+    REFERENCED_TABLE_NAME,
+    DELETE_RULE
+FROM information_schema.REFERENTIAL_CONSTRAINTS
+WHERE CONSTRAINT_SCHEMA = DATABASE()
+  AND TABLE_NAME IN ('admin_credential', 'admin_session')
+ORDER BY TABLE_NAME, CONSTRAINT_NAME;
+
+-- 5. 核验 CHECK 约束及其 ENFORCED 状态。
+SELECT
+    tc.TABLE_NAME,
+    tc.CONSTRAINT_NAME,
+    cc.CHECK_CLAUSE,
+    tc.ENFORCED
+FROM information_schema.TABLE_CONSTRAINTS AS tc
+JOIN information_schema.CHECK_CONSTRAINTS AS cc
+  ON cc.CONSTRAINT_SCHEMA = tc.CONSTRAINT_SCHEMA
+ AND cc.CONSTRAINT_NAME = tc.CONSTRAINT_NAME
+WHERE tc.CONSTRAINT_SCHEMA = DATABASE()
+  AND tc.TABLE_NAME IN ('admin_credential', 'admin_session')
+  AND tc.CONSTRAINT_TYPE = 'CHECK'
+ORDER BY tc.TABLE_NAME, tc.CONSTRAINT_NAME;
+
+-- 6. 总体表数：迁移前 13 张业务表，迁移后应为 15 张（不含视图）。
+SELECT COUNT(*) AS total_base_table_count
+FROM information_schema.TABLES
+WHERE TABLE_SCHEMA = DATABASE()
+  AND TABLE_TYPE = 'BASE TABLE';

@@ -1,0 +1,14 @@
+.note-header { padding-top:10rpx; padding-bottom:15rpx; }
+.by-line { display:flex; align-items:center; gap:13rpx; }
+.by-line image { width:66rpx; height:66rpx; padding:13rpx; border-radius:50%; background:#f2e4d5; }
+.by-text { flex:1; font-weight:700; }
+.by-text .demo { font-weight:400; }
+.by-line .more { width:76rpx; padding:0; min-height:59rpx; line-height:59rpx; font-size:35rpx; }
+.note-title { margin:14rpx 0; font-size:49rpx; overflow-wrap:anywhere; }
+.note-body { font-size:29rpx; line-height:1.74; white-space:pre-wrap; overflow-wrap:anywhere; }
+.note-topics { margin-top:17rpx; }
+.note-topics .pill { margin-bottom:9rpx; }
+.links { margin-top:18rpx; padding:0 16rpx; background:#fffdf8; border:1rpx solid #eee5d8; border-radius:18rpx; }
+.note-link { display:flex; justify-content:space-between; align-items:center; gap:14rpx; min-height:76rpx; font-size:25rpx; border-bottom:1rpx solid #eee5d8; }
+.note-link:last-child { border:0; }
+.note-link text:first-child { color:#716458; flex:none; }

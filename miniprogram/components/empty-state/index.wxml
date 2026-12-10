@@ -1,0 +1,6 @@
+<view class="empty">
+  <view class="symbol"><image src="/assets/icons/plate.svg" mode="aspectFit" /></view>
+  <view class="title">{{title}}</view>
+  <view class="hint">{{description}}</view>
+  <button wx:if="{{action}}" class="action" bindtap="activate">{{action}}</button>
+</view>

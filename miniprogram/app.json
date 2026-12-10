@@ -1,0 +1,59 @@
+{
+  "pages": [
+    "pages/home/home",
+    "pages/discover/discover",
+    "pages/favorites/favorites",
+    "pages/profile/profile",
+    "pages/search/search",
+    "pages/detail/detail",
+    "pages/compose/compose",
+    "pages/post/post",
+    "pages/store/store",
+    "pages/my-posts/my-posts"
+  ],
+  "window": {
+    "navigationBarBackgroundColor": "#faf7f0",
+    "navigationBarTextStyle": "black",
+    "backgroundColor": "#faf7f0"
+  },
+  "tabBar": {
+    "custom": true,
+    "color": "#655e54",
+    "selectedColor": "#ae3828",
+    "backgroundColor": "#faf7f0",
+    "list": [
+      {
+        "pagePath": "pages/home/home",
+        "text": "首页"
+      },
+      {
+        "pagePath": "pages/discover/discover",
+        "text": "发现"
+      },
+      {
+        "pagePath": "pages/favorites/favorites",
+        "text": "收藏"
+      },
+      {
+        "pagePath": "pages/profile/profile",
+        "text": "我的"
+      }
+    ]
+  },
+  "usingComponents": {
+    "food-card": "/components/food-card/index",
+    "empty-state": "/components/empty-state/index",
+    "food-image": "/components/food-image/index",
+    "post-card": "/components/post-card/index",
+    "media-gallery": "/components/media-gallery/index",
+    "dish-list": "/components/dish-list/index"
+  },
+  "permission": {
+    "scope.userLocation": {
+      "desc": "用于获取当前位置并计算到店距离"
+    }
+  },
+  "requiredPrivateInfos": ["getLocation"],
+  "style": "v2",
+  "sitemapLocation": "sitemap.json"
+}

@@ -1,0 +1,25 @@
+<block wx:if="{{item}}">
+  <view class="shell note-header">
+    <view class="by-line">
+      <image src="{{item.author.avatar}}" mode="aspectFit" />
+      <view class="by-text"><view>{{item.author.name}}</view><text class="demo">{{item.timeLabel}}</text></view>
+      <button class="button-soft more" bindtap="manage" aria-label="管理笔记">⋯</button>
+    </view>
+  </view>
+  <media-gallery images="{{item.images}}" label="笔记图片" />
+  <view class="shell action-page">
+    <text class="local-flag">仅本机可见</text>
+    <view class="page-title display note-title">{{item.title}}</view>
+    <view class="note-body">{{item.body}}</view>
+    <view wx:if="{{item.topics.length}}" class="note-topics"><text wx:for="{{item.topics}}" wx:key="*this" class="pill"># {{item}}</text></view>
+    <view wx:if="{{store || dish}}" class="links">
+      <view wx:if="{{store}}" class="note-link" bindtap="openStore" hover-class="tap-dim"><text>关联门店</text><text>{{store.name}} ›</text></view>
+      <view wx:if="{{dish}}" class="note-link" bindtap="openDish" hover-class="tap-dim"><text>关联菜品</text><text>{{dish.name}} ›</text></view>
+    </view>
+  </view>
+  <view class="fixed-actions">
+    <button class="button-soft {{saved ? 'button-saved' : ''}}" bindtap="favorite">{{saved ? '已收藏' : '收藏'}}</button>
+    <button class="button-primary" bindtap="share">分享笔记文字</button>
+  </view>
+</block>
+<empty-state wx:else title="本机找不到这篇笔记" description="本机笔记只在发布设备可见" action="去发现" bind:action="discover" />

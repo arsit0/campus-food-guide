@@ -1,0 +1,9 @@
+.test { margin-top:28rpx; padding:16rpx; border:1rpx solid #eee5d8; border-radius:17rpx; background:#fffdf8; color:#3e342b; }
+.trigger,.measure,.secondary { margin:8rpx 0; font-size:27rpx; border-radius:13rpx; background:#f1e7d9; color:#6f382b; }
+.trigger::after,.measure::after,.secondary::after { border:0; }
+.measure { background:#ad3d2b; color:#fffdf8; }
+.caption,.error { margin:12rpx 0; font-size:25rpx; line-height:1.55; overflow-wrap:anywhere; }
+.caption { color:#655547; }
+.error { color:#9c3022; }
+.sample { margin-top:11rpx; padding:11rpx 0; font-size:24rpx; line-height:1.65; border-top:1rpx solid #eee5d8; overflow-wrap:anywhere; }
+.sample-head { display:flex; gap:8rpx; justify-content:space-between; font-weight:700; }

@@ -1,0 +1,5 @@
+<view wx:for="{{dishes}}" wx:key="id" class="dish" data-id="{{item.id}}" bindtap="open" hover-class="tapped">
+  <view class="thumb"><food-image src="{{item.coverImage}}" alt="{{item.name}}" /></view>
+  <view class="info"><view class="title">{{item.name}}</view><view wx:if="{{item.tags.length}}" class="tags">{{item.tags[0]}}</view></view>
+  <text class="price">{{item.dishPriceLabel}}</text><text class="chevron">›</text>
+</view>

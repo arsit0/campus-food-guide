@@ -1,0 +1,11 @@
+<view class="tabbar">
+  <block wx:for="{{items}}" wx:key="key">
+    <view wx:if="{{item.key === 'compose'}}" class="tab" bindtap="publish" hover-class="publish-tap" aria-role="button" aria-label="发布笔记">
+      <view class="publish-button"><view class="plus"></view></view>
+    </view>
+    <view wx:else class="tab {{selected === item.key ? 'active' : ''}}" data-key="{{item.key}}" bindtap="switchTab" hover-class="tap" aria-role="button" aria-label="{{item.label}}{{selected === item.key ? '，当前页' : ''}}">
+      <view class="icon-wrap"><image src="/assets/icons/{{item.key}}-{{selected === item.key ? 'on' : 'off'}}.svg" mode="aspectFit" /></view>
+      <text>{{item.label}}</text>
+    </view>
+  </block>
+</view>

@@ -1,0 +1,19 @@
+<view class="shell tab-page">
+  <view class="page-title display">我的收藏</view>
+  <view class="favorite-tabs"><text class="pill {{tab === 'food' ? 'active' : ''}}" data-tab="food" bindtap="select">菜品 {{items.length}}</text><text class="pill {{tab === 'notes' ? 'active' : ''}}" data-tab="notes" bindtap="select">笔记 {{notes.length}}</text></view>
+  <block wx:if="{{tab === 'food'}}">
+    <view wx:if="{{items.length}}" class="list">
+    <view class="demo list-note">{{demoNote}}</view>
+    <view wx:for="{{items}}" wx:key="id" class="row-card" data-id="{{item.id}}" bindtap="open" hover-class="tap-dim">
+      <view class="thumb"><food-image src="{{item.coverImage}}" alt="{{item.name}}" /></view>
+      <view class="row-text"><view class="row-name">{{item.name}}</view><view class="row-meta">{{item.shopName}} · {{item.dishPriceLabel}}</view></view>
+      <button class="mini" data-id="{{item.id}}" catchtap="remove" aria-label="取消收藏{{item.name}}">取消收藏</button>
+    </view>
+    </view>
+    <empty-state wx:else title="收藏夹还是空的" description="看到想吃的美食，点一下书签就能存下来" action="去首页逛逛" bind:action="explore" />
+  </block>
+  <block wx:else>
+    <post-card wx:for="{{notes}}" wx:key="id" class="favorite-note" post="{{item}}" compact="{{true}}" />
+    <empty-state wx:if="{{!notes.length}}" title="还没有收藏笔记" description="在笔记详情点收藏，之后可以在这里找到" />
+  </block>
+</view>

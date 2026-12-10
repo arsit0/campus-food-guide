@@ -1,0 +1,9 @@
+{
+  "desc": "演示内容",
+  "rules": [
+    {
+      "action": "disallow",
+      "page": "*"
+    }
+  ]
+}

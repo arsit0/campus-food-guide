@@ -1,0 +1,25 @@
+<block wx:if="{{store}}">
+  <media-gallery images="{{images}}" label="{{store.name + '配图'}}" />
+  <view class="shell action-page">
+    <view class="store-top"><view class="page-title display">{{store.name}}</view><text>{{store.spendLabel}}</text></view>
+    <view wx:if="{{store.isDemo}}" class="demo">{{demoNote}}{{images.length ? ' · 封面为菜品示意' : ''}}</view>
+    <view class="paragraph">{{store.description}}</view>
+    <location-test wx:if="{{store.navigationTest}}" target="{{store}}" />
+    <view class="store-facts">
+      <view><text>地址</text><text>{{store.address || '待确认'}}</text></view>
+      <view wx:if="{{store.distance}}"><text>距校园</text><text>{{store.distance}}</text></view>
+      <view wx:if="{{store.openingHours}}"><text>营业时间</text><text>{{store.openingHours}}</text></view>
+    </view>
+    <view class="section">
+      <view class="section-title">门店菜品</view>
+      <dish-list dishes="{{dishes}}" bind:open="openDish" />
+      <view wx:if="{{!dishes.length}}" class="subtitle">暂无菜品信息</view>
+    </view>
+    <view wx:if="{{notes.length}}" class="section">
+      <view class="section-title">本机探店笔记</view>
+      <post-card wx:for="{{notes}}" wx:key="id" class="store-note" post="{{item}}" compact="{{true}}" />
+    </view>
+  </view>
+  <view class="fixed-actions"><button class="button-primary" bindtap="navigate"><image src="/assets/icons/pin-light.svg" mode="aspectFit" />到店导航</button></view>
+</block>
+<empty-state wx:else title="这家门店暂不可用" action="返回首页" bind:action="home" />

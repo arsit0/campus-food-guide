@@ -1,0 +1,102 @@
+name: Admin auth migration 004
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "database/schema_v1.0.sql"
+      - "database/migrations/004_add_admin_credentials_and_sessions.sql"
+      - "database/validation/verify_004_admin_auth.sql"
+      - "database/validation/test_admin_auth_migration_004.sql"
+      - ".github/workflows/admin-auth-migration-004.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "database/schema_v1.0.sql"
+      - "database/migrations/004_add_admin_credentials_and_sessions.sql"
+      - "database/validation/verify_004_admin_auth.sql"
+      - "database/validation/test_admin_auth_migration_004.sql"
+      - ".github/workflows/admin-auth-migration-004.yml"
+  workflow_dispatch:
+
+jobs:
+  migration-004:
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.0.46
+        env:
+          MYSQL_ROOT_PASSWORD: root
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -proot"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=30
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install MySQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y default-mysql-client
+
+      - name: Wait for MySQL
+        env:
+          MYSQL_PWD: root
+        run: |
+          for i in $(seq 1 60); do
+            if mysqladmin ping -h 127.0.0.1 -uroot --silent; then
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "MySQL did not become ready" >&2
+          exit 1
+
+      - name: Create isolated test database
+        env:
+          MYSQL_PWD: root
+        run: |
+          mysql -h 127.0.0.1 -uroot -e "CREATE DATABASE zhongshen_food CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;"
+
+      - name: Install the validated 13-table baseline
+        env:
+          MYSQL_PWD: root
+        run: |
+          mysql -h 127.0.0.1 -uroot zhongshen_food < database/schema_v1.0.sql
+
+      - name: Apply admin-auth migration 004
+        env:
+          MYSQL_PWD: root
+        run: |
+          mysql -h 127.0.0.1 -uroot zhongshen_food < database/migrations/004_add_admin_credentials_and_sessions.sql
+
+      - name: Verify migration structure
+        env:
+          MYSQL_PWD: root
+        run: |
+          mysql -h 127.0.0.1 -uroot zhongshen_food < database/validation/verify_004_admin_auth.sql
+
+          tables=$(mysql -N -B -h 127.0.0.1 -uroot zhongshen_food -e "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_TYPE='BASE TABLE';")
+          foreign_keys=$(mysql -N -B -h 127.0.0.1 -uroot zhongshen_food -e "SELECT COUNT(*) FROM information_schema.TABLE_CONSTRAINTS WHERE CONSTRAINT_SCHEMA=DATABASE() AND CONSTRAINT_TYPE='FOREIGN KEY';")
+          checks=$(mysql -N -B -h 127.0.0.1 -uroot zhongshen_food -e "SELECT COUNT(*) FROM information_schema.TABLE_CONSTRAINTS WHERE CONSTRAINT_SCHEMA=DATABASE() AND CONSTRAINT_TYPE='CHECK';")
+
+          test "$tables" = "15"
+          test "$foreign_keys" = "29"
+          test "$checks" = "19"
+
+          echo "PASS: tables=$tables foreign_keys=$foreign_keys enforced_checks=$checks"
+
+      - name: Run admin-auth positive and negative behavior tests
+        env:
+          MYSQL_PWD: root
+        run: |
+          result=$(mysql -N -B -h 127.0.0.1 -uroot zhongshen_food < database/validation/test_admin_auth_migration_004.sql | tail -n 1)
+          expected=$(printf '1\t1\t1\t0\t0\t0\t0')
+          printf 'Actual:   %s\nExpected: %s\n' "$result" "$expected"
+          test "$result" = "$expected"
+          echo "PASS: admin credential/session constraints and rollback test"
