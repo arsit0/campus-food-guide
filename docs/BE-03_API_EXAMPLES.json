@@ -1,0 +1,129 @@
+[
+  {
+    "case": "登录成功（JWT已遮蔽）",
+    "method": "POST",
+    "path": "/api/auth/wechat",
+    "status": 200,
+    "response": {
+      "data": {
+        "access_token": "[REDACTED]",
+        "token_type": "Bearer",
+        "expires_in": 604800,
+        "expires_at": "2026-12-17T07:13:36Z",
+        "user": {
+          "user_id": 103,
+          "nickname": null,
+          "avatar_url": null,
+          "role": "user"
+        }
+      }
+    }
+  },
+  {
+    "case": "用户一",
+    "method": "GET",
+    "path": "/api/me",
+    "status": 200,
+    "response": {
+      "data": {
+        "user_id": 103,
+        "nickname": null,
+        "avatar_url": null,
+        "role": "user",
+        "created_at": "2026-12-10T07:13:36Z"
+      }
+    }
+  },
+  {
+    "case": "用户二：返回不同 user_id",
+    "method": "GET",
+    "path": "/api/me",
+    "status": 200,
+    "response": {
+      "data": {
+        "user_id": 104,
+        "nickname": null,
+        "avatar_url": null,
+        "role": "user",
+        "created_at": "2026-12-10T07:13:36Z"
+      }
+    }
+  },
+  {
+    "case": "缺 token",
+    "method": "GET",
+    "path": "/api/me",
+    "status": 401,
+    "response": {
+      "error": {
+        "code": "AUTH_REQUIRED",
+        "message": "需要登录",
+        "details": {}
+      },
+      "request_id": "02ea49de40d54675972b05d082c79f86"
+    }
+  },
+  {
+    "case": "无效 token",
+    "method": "GET",
+    "path": "/api/me",
+    "status": 401,
+    "response": {
+      "error": {
+        "code": "AUTH_INVALID",
+        "message": "登录凭据无效",
+        "details": {}
+      },
+      "request_id": "f422c9f7f275462fa40c2e0b71424fbd"
+    }
+  },
+  {
+    "case": "过期 token",
+    "method": "GET",
+    "path": "/api/me",
+    "status": 401,
+    "response": {
+      "error": {
+        "code": "AUTH_EXPIRED",
+        "message": "会话已过期",
+        "details": {}
+      },
+      "request_id": "8007a31e2322457ca7f423d20da9d02d"
+    }
+  },
+  {
+    "case": "禁用用户",
+    "method": "GET",
+    "path": "/api/me",
+    "status": 403,
+    "response": {
+      "error": {
+        "code": "ACCOUNT_DISABLED",
+        "message": "账号已禁用",
+        "details": {}
+      },
+      "request_id": "ea149b6e9b614f458eb5e24bb0ad139d"
+    }
+  },
+  {
+    "case": "伪造身份字段",
+    "method": "POST",
+    "path": "/api/auth/wechat",
+    "status": 400,
+    "response": {
+      "error": {
+        "code": "VALIDATION_ERROR",
+        "message": "请求参数不合法",
+        "details": {
+          "fields": [
+            {
+              "field": "role",
+              "type": "extra_forbidden"
+            }
+          ]
+        }
+      },
+      "request_id": "6ebdc4fe205b416aa317571517190156"
+    }
+  }
+]

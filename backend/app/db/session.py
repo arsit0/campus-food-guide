@@ -15,6 +15,8 @@ def get_engine() -> Engine:
         pool_pre_ping=True,
         pool_recycle=1800,
         echo=settings.sql_echo,
+        hide_parameters=True,
+        connect_args={'init_command': "SET time_zone = '+00:00'"},
     )
 
 

@@ -1,6 +1,6 @@
-# Backend V1.0 — BE-00 Foundation
+# Backend V1.0
 
-This directory contains the FastAPI service foundation. BE-00 deliberately provides infrastructure only; product APIs are implemented in later modules.
+This directory contains the BE-00 foundation, BE-02 catalog and BE-03 ordinary-user authentication.
 
 ## Confirmed stack
 
@@ -39,4 +39,38 @@ For database integration tests, set RUN_DB_INTEGRATION=1 and configure APP_DB_* 
 
 Included: application startup, settings, database engine/session lifecycle, reflection-only ORM mapping, request IDs, common success/error/pagination helpers, safe exception handling, log redaction, CORS configuration, health checks, unit tests, and MySQL-backed CI.
 
-Not included: login, business endpoints, admin endpoints, image upload, data import, or production deployment.
+The foundation is shared by the catalog and user authentication modules. Admin endpoints, image upload, data import and production deployment are separate modules.
+
+## BE-03 ordinary-user login
+
+Configure APP_WECHAT_APP_ID and APP_WECHAT_APP_SECRET on the server and set
+APP_USER_JWT_SECRET to a randomly generated secret of at least 32 UTF-8 bytes.
+Missing/short signing keys fail closed for authentication; public browsing remains available.
+Never commit .env or credentials, and never put the AppSecret/signing key in the mini-program.
+
+POST /api/auth/wechat accepts only JSON {"code":"wx.login() temporary code"}.
+The server calls WeChat jscode2session with a five-second timeout, without retries or redirects.
+The response contains access_token, token_type=Bearer, expires_in=604800, UTC expires_at,
+and user (user_id, nickname, avatar_url, role). The JWT only contains sub, role, iat, exp, iss.
+GET /api/me requires Authorization: Bearer <token> and returns user_id, nickname,
+avatar_url, role, created_at from the database. Every request rechecks the current role and status.
+There is no logout, refresh token or profile editing endpoint in this module.
+
+For local development only, set APP_ENVIRONMENT=development and
+APP_WECHAT_MOCK_LOGIN_ENABLED=true. Only dev-user-1 and dev-user-2 are accepted,
+mapping to dev-openid-user-1 and dev-openid-user-2. The switch defaults to false;
+any environment other than development rejects enabling it. Mock login still needs a signing key.
+
+CI sets APP_ENVIRONMENT=test and explicitly disables mock login. Automated tests inject
+httpx.MockTransport and block the real HTTP transport; no real WeChat credentials are needed.
+Run python -m pytest -q, with RUN_DB_INTEGRATION=1 and APP_DB_* pointing at the isolated
+MySQL 8.0.46 test database for the full BE-00/02/03 suite.
+
+Authentication errors use the common error/request_id envelope: missing token AUTH_REQUIRED,
+invalid token/code AUTH_INVALID, expired token AUTH_EXPIRED (401); disabled account
+ACCOUNT_DISABLED and wrong role/admin token FORBIDDEN (403). Upstream/configuration failures
+return INTERNAL_ERROR (500). Responses and logs never include upstream credentials or raw errors.
+SQL engine logging hides bound parameters, including OpenID; WeChat request URLs are redacted.
+
+Before release integration, manually verify two real wx.login() identities using credentials
+configured outside Git. This manual verification is separate from the automated suite.

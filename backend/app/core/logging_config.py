@@ -4,13 +4,16 @@ import re
 
 _SECRET_ASSIGNMENT = re.compile(
     r"(?i)((?:app_secret|appsecret|openid|password|passwd|access_token|"
-    r"refresh_token|authorization|token_hash|jwt_secret|wechat_code|wx_code)"
+    r"refresh_token|authorization|token_hash|jwt_secret|user_jwt_secret|wechat_code|wx_code|"
+    r"session_key|js_code|code|secret|wechat_app_secret)"
     r"[\x22\x27]?\s*[:=]\s*[\x22\x27]?)([^\x22\x27\s,;&}]+)"
 )
 _BEARER_TOKEN = re.compile(r"(?i)(Bearer\s+)[A-Za-z0-9._~+/-]+=*")
+_WECHAT_URL = re.compile(r'https://api\.weixin\.qq\.com/sns/jscode2session[^\s\x22\x27]*', re.I)
 
 
 def redact_sensitive_text(value: str) -> str:
+    value = _WECHAT_URL.sub('[WECHAT_REQUEST_REDACTED]', value)
     redacted = _BEARER_TOKEN.sub(r"\1[REDACTED]", value)
     return _SECRET_ASSIGNMENT.sub(r"\1[REDACTED]", redacted)
 

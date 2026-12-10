@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+from functools import lru_cache
 from typing import Any
 
 from sqlalchemy import MetaData
@@ -58,3 +59,8 @@ def reflect_existing_models(engine: Engine) -> ReflectedModelSet:
         mapper_registry=mapper_registry,
         by_table=models,
     )
+
+
+@lru_cache(maxsize=4)
+def get_user_model(engine: Engine) -> type:
+    return reflect_existing_models(engine).by_table['app_user']
