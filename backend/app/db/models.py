@@ -62,5 +62,10 @@ def reflect_existing_models(engine: Engine) -> ReflectedModelSet:
 
 
 @lru_cache(maxsize=4)
+def get_existing_models(engine: Engine) -> ReflectedModelSet:
+    return reflect_existing_models(engine)
+
+
+@lru_cache(maxsize=4)
 def get_user_model(engine: Engine) -> type:
-    return reflect_existing_models(engine).by_table['app_user']
+    return get_existing_models(engine).by_table['app_user']

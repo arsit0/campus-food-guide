@@ -1,0 +1,157 @@
+[
+  {
+    "case": "正常登录",
+    "method": "POST",
+    "path": "/api/admin/auth/login",
+    "request": {
+      "username": "a08_272e1a6cbfb24909",
+      "password": "[REDACTED]"
+    },
+    "headers": {},
+    "status": 200,
+    "response": {
+      "data": {
+        "access_token": "adm_[REDACTED]",
+        "token_type": "Bearer",
+        "expires_in": 28800,
+        "expires_at": "2026-12-10T22:28:22Z",
+        "admin": {
+          "user_id": 519,
+          "username": "a08_272e1a6cbfb24909",
+          "role": "admin"
+        }
+      }
+    }
+  },
+  {
+    "case": "当前管理员",
+    "method": "GET",
+    "path": "/api/admin/me",
+    "request": null,
+    "headers": {
+      "Authorization": "Bearer adm_[REDACTED]"
+    },
+    "status": 200,
+    "response": {
+      "data": {
+        "user_id": 519,
+        "username": "a08_272e1a6cbfb24909",
+        "role": "admin",
+        "status": "active"
+      }
+    }
+  },
+  {
+    "case": "错误密码",
+    "method": "POST",
+    "path": "/api/admin/auth/login",
+    "request": {
+      "username": "a08_272e1a6cbfb24909",
+      "password": "[REDACTED]"
+    },
+    "headers": {},
+    "status": 401,
+    "response": {
+      "error": {
+        "code": "AUTH_INVALID",
+        "message": "登录凭据无效",
+        "details": {}
+      },
+      "request_id": "77689215b0a44a02b12e4323408292b9"
+    }
+  },
+  {
+    "case": "不存在用户名：相同错误",
+    "method": "POST",
+    "path": "/api/admin/auth/login",
+    "request": {
+      "username": "a08_272e1a6cbfb24909x",
+      "password": "[REDACTED]"
+    },
+    "headers": {},
+    "status": 401,
+    "response": {
+      "error": {
+        "code": "AUTH_INVALID",
+        "message": "登录凭据无效",
+        "details": {}
+      },
+      "request_id": "e84c70ef1f9742818676681dbd4e63e8"
+    }
+  },
+  {
+    "case": "缺少凭据",
+    "method": "GET",
+    "path": "/api/admin/me",
+    "request": null,
+    "headers": {},
+    "status": 401,
+    "response": {
+      "error": {
+        "code": "AUTH_REQUIRED",
+        "message": "需要登录",
+        "details": {}
+      },
+      "request_id": "0d1629472f054a988ac053f26f807741"
+    }
+  },
+  {
+    "case": "退出当前会话",
+    "method": "POST",
+    "path": "/api/admin/auth/logout",
+    "request": null,
+    "headers": {
+      "Authorization": "Bearer adm_[REDACTED]"
+    },
+    "status": 200,
+    "response": {
+      "data": {
+        "logged_out": true
+      }
+    }
+  },
+  {
+    "case": "已撤销凭据",
+    "method": "GET",
+    "path": "/api/admin/me",
+    "request": null,
+    "headers": {
+      "Authorization": "Bearer adm_[REDACTED]"
+    },
+    "status": 401,
+    "response": {
+      "error": {
+        "code": "AUTH_INVALID",
+        "message": "登录凭据无效",
+        "details": {}
+      },
+      "request_id": "555ff40f344742dabb179bcf81777751"
+    }
+  },
+  {
+    "case": "拒绝不符合Migration004的用户名",
+    "method": "POST",
+    "path": "/api/admin/auth/login",
+    "request": {
+      "username": ".admin",
+      "password": "[REDACTED]"
+    },
+    "headers": {},
+    "status": 400,
+    "response": {
+      "error": {
+        "code": "VALIDATION_ERROR",
+        "message": "请求参数不合法",
+        "details": {
+          "fields": [
+            {
+              "field": "username",
+              "type": "value_error"
+            }
+          ]
+        }
+      },
+      "request_id": "114b0bd9cce24de98f77e6b441044f28"
+    }
+  }
+]

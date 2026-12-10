@@ -1,6 +1,6 @@
 # Backend V1.0
 
-This directory contains the BE-00 foundation, BE-02 catalog, BE-03 ordinary-user authentication and BE-04 ratings/favorites.
+This directory contains the BE-00 foundation, BE-02 catalog, BE-03 ordinary-user authentication, BE-04 ratings/favorites and BE-08a administrator authentication.
 
 ## Confirmed stack
 
@@ -89,3 +89,30 @@ Catalog GETs support optional ordinary-user Bearer tokens and return real my_sco
 Omitting Authorization keeps anonymous defaults; an invalid/expired/disabled identity returns the
 BE-03 error instead of falling back to anonymous. Category listing is unchanged.
 Details, request/response examples and full regression results are in docs/BE-04_* at repository root.
+
+## BE-08a administrator authentication
+
+Install the updated requirements (argon2-cffi and FastAPI>=0.121.1). Admin auth uses the
+existing app_user/admin_credential/admin_session tables from Migration 004; it never creates tables.
+Initialize an account interactively from backend with python -m app.cli.create_admin.
+There are no arguments, default accounts, password environment variables or registration endpoints.
+Passwords are entered twice with getpass; the command refuses an echoing fallback terminal.
+See docs/BE-08A_CLI_GUIDE.md at repository root for the operator procedure.
+
+POST /api/admin/auth/login accepts username/password. Usernames use the owner-confirmed
+Migration 004 regex ^[a-z0-9][a-z0-9._-]{2,31}$; neither username nor password is trimmed.
+Argon2id uses memory=65536 KiB, iterations=3, parallelism=1. Five failed attempts lock the
+account for 15 minutes; unknown accounts use a fixed, unassociated dummy PHC verification.
+Every login failure has the same AUTH_INVALID response. Successful logins return a new adm_
+opaque token for eight hours; only its SHA-256 digest is stored.
+
+GET /api/admin/me validates the admin Bearer session and returns user_id/username/role/status.
+POST /api/admin/auth/logout revokes only the current session. Disabled credentials/users or
+lost admin roles revoke all sessions when detected; re-enabling does not revive revoked tokens.
+Admin tokens cannot authenticate ordinary-user writes, and ordinary-user JWTs cannot authenticate
+protected administrator routes. There is no refresh, public password reset or BE-08b business API.
+
+Future admin routes must use Depends(get_current_admin, scope='function') and share the get_db
+Session without committing early. Identity locks are acquired before session locks and held
+through the endpoint; dependency teardown commits before a successful response is sent.
+AdminAuthService.revoke_all_admin_sessions(user_id) is available for later operator/disable flows.
