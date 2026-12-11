@@ -4,10 +4,12 @@ from fastapi import APIRouter, Depends, Path, Query
 from sqlalchemy.orm import Session
 
 from app.core.admin_security import CurrentAdmin, get_current_admin
+from app.core.config import Settings, get_settings
 from app.core.responses import success_response
 from app.db.session import get_db
 from app.schemas.admin_management import DishPatch, RestaurantPatch, Status
 from app.services.admin_management_service import AdminManagementService
+from app.services.storage_service import LocalStorageService
 
 router = APIRouter(prefix='/api/admin', tags=['admin management'])
 Admin = Annotated[CurrentAdmin, Depends(get_current_admin, scope='function')]
@@ -18,8 +20,9 @@ RestaurantFilter = Annotated[int, Query(ge=1, le=18446744073709551615)]
 CategoryFilter = Annotated[int, Query(ge=1, le=4294967295)]
 
 
-def service(session: Session = Depends(get_db)):
-    return AdminManagementService(session)
+def service(session: Session = Depends(get_db), settings: Settings = Depends(get_settings)):
+    # Construct storage only when a new image actually needs a lease.
+    return AdminManagementService(session, lambda: LocalStorageService(settings))
 
 
 @router.get('/restaurants')
