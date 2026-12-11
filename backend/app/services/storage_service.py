@@ -190,5 +190,3 @@ class LocalStorageService:
                 except (OSError,ValueError,KeyError,TypeError,APIError):
                     result['errors'] += 1
         return result
-
-

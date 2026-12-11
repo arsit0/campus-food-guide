@@ -46,6 +46,6 @@ python -m pytest -q
 ## CI 与尚未验证
 
 沿用 Backend CI：Python 3.12 + mysql:8.0.46，RUN_DB_INTEGRATION=1，执行完整 pytest -q；本轮无需改动 CI 配置。
-Push CI 尚待提交推送后核实，最终交付中提供该提交对应的真实结果与链接。本轮负责人要求不创建 PR，所以没有 BE-05 PR CI；未操作 PR #10。
+实现提交 `bb8ef64196a164e7d90bc65f4acc08ed9698d55f` 已推送；[Backend CI #22](https://github.com/arsit0/campus-food-guide/actions/runs/48701208133) 为 completed / success，所有步骤包括 Run backend tests 均成功。最终文档记录提交的 Push CI 在最终交付中另行提供。本轮负责人要求不创建 PR，所以没有 BE-05 PR CI；未操作 PR #10。
 
 尚未完成真实微信设备、HEIC 真实样本评估、生产部署和人工前端联调。不能以自动化测试替代这些验证。
