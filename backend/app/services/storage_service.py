@@ -1,0 +1,194 @@
+from contextlib import contextmanager
+from datetime import datetime, timezone, timedelta
+from hashlib import sha256
+import json
+import os
+from pathlib import Path
+import re
+import tempfile
+from uuid import uuid4
+
+from sqlalchemy import text
+from app.core.errors import APIError
+
+from app.services.upload_service import upload_error, PURPOSES
+
+PATH = re.compile(r'uploads/(restaurant_cover|dish_image|note_image)/[0-9]{4}/(?:0[1-9]|1[0-2])/[0-9a-f]{32}\.(jpg|png|webp)')
+
+
+class LocalStorageService:
+    def __init__(self, settings):
+        self.settings = settings
+        self.root = settings.upload_root.resolve()
+        self.meta = settings.upload_metadata_root.resolve()
+        self.staging = self.root.parent / ('.'+self.root.name+'_staging')
+        for directory in (self.root,self.meta,self.staging):
+            directory.mkdir(parents=True,exist_ok=True)
+
+    @contextmanager
+    def locked(self):
+        with (self.meta / '.lock').open('a+b') as handle:
+            handle.seek(0,2)
+            if handle.tell() == 0:
+                handle.write(b'0'); handle.flush()
+            handle.seek(0)
+            if os.name == 'nt':
+                import msvcrt
+                msvcrt.locking(handle.fileno(),msvcrt.LK_LOCK,1)
+            else:
+                import fcntl
+                fcntl.flock(handle,fcntl.LOCK_EX)
+            try:
+                yield
+            finally:
+                handle.seek(0)
+                if os.name == 'nt':
+                    msvcrt.locking(handle.fileno(),msvcrt.LK_UNLCK,1)
+                else:
+                    fcntl.flock(handle,fcntl.LOCK_UN)
+
+    def paths(self, image_path):
+        if not isinstance(image_path,str) or PATH.fullmatch(image_path) is None:
+            raise upload_error(400)
+        target = self.root / image_path.removeprefix('uploads/')
+        manifest = self.meta / (target.stem+'.json')
+        if not target.resolve().is_relative_to(self.root) or not manifest.resolve().is_relative_to(self.meta):
+            raise upload_error(400)
+        return target, manifest
+
+    def atomic_write(self, destination, data, staging):
+        fd, temporary = tempfile.mkstemp(dir=staging)
+        try:
+            with os.fdopen(fd,'wb') as handle:
+                handle.write(data); handle.flush(); os.fsync(handle.fileno())
+            os.replace(temporary,destination)
+        finally:
+            Path(temporary).unlink(missing_ok=True)
+
+    def write_manifest(self, destination, manifest):
+        self.atomic_write(destination,json.dumps(manifest,ensure_ascii=False).encode(),self.meta)
+
+    def save(self, data, extension, mime, reasons, owner_type, owner_id, purpose):
+        if purpose not in PURPOSES or owner_type not in ('user','admin'):
+            raise upload_error(400)
+        now = datetime.now(timezone.utc)
+        relative = f'uploads/{purpose}/{now:%Y/%m}/{uuid4().hex}.{extension}'
+        target, manifest_path = self.paths(relative)
+        manifest = dict(image_path=relative,owner_type=owner_type,owner_id=owner_id,purpose=purpose,
+                        uploaded_at=now.isoformat().replace('+00:00','Z'),mime_type=mime,size_bytes=len(data),
+                        sha256=sha256(data).hexdigest(),status='temporary',reencode_reasons=reasons)
+        with self.locked():
+            target.parent.mkdir(parents=True,exist_ok=True)
+            try:
+                self.write_manifest(manifest_path,manifest)
+                # Manifest first: a process crash can leave a retryable missing-file
+                # manifest, but never a publicly stored image without ownership metadata.
+                self.atomic_write(target,data,self.staging)
+            except Exception:
+                # Image first: if deletion fails, preserve a retryable manifest.
+                try:
+                    target.unlink(missing_ok=True)
+                except OSError:
+                    self.write_manifest(manifest_path,manifest)
+                    raise
+                manifest_path.unlink(missing_ok=True)
+                raise
+        return dict(image_path=relative,url=self.settings.upload_public_base_url.rstrip('/')+'/'+relative,
+                    mime_type=mime,size_bytes=len(data))
+
+    def read_manifest(self, image_path):
+        target, manifest_path = self.paths(image_path)
+        try:
+            value = json.loads(manifest_path.read_text(encoding='utf-8'))
+            expected_mime = {'jpg':'image/jpeg','png':'image/png','webp':'image/webp'}[target.suffix[1:]]
+            if (value['image_path'] != image_path or value['purpose'] != image_path.split('/')[1]
+                    or value['mime_type'] != expected_mime or value['owner_type'] not in ('user','admin')
+                    or type(value['owner_id']) is not int or value['owner_id'] < 1
+                    or value['status'] not in ('temporary','attached')):
+                raise ValueError()
+            return target, manifest_path, value
+        except (OSError,ValueError,KeyError,TypeError):
+            raise upload_error(400) from None
+
+    def _validate(self,image_path,owner_type,owner_id,purpose):
+        target, manifest_path, manifest = self.read_manifest(image_path)
+        if (manifest['owner_type'],manifest['owner_id'],manifest['purpose']) != (owner_type,owner_id,purpose):
+            raise upload_error(403)
+        if manifest['status'] != 'temporary':
+            raise upload_error(400)
+        try:
+            if target.stat().st_size != manifest['size_bytes'] or target.stat().st_size > self.settings.upload_max_bytes:
+                raise ValueError()
+            if sha256(target.read_bytes()).hexdigest() != manifest['sha256']:
+                raise ValueError()
+        except (OSError,ValueError,KeyError):
+            raise upload_error(400) from None
+        return manifest
+
+    def validate_upload_reference(self,image_path,owner_type,owner_id,purpose):
+        with self.locked():
+            return self._validate(image_path,owner_type,owner_id,purpose)
+
+    def mark_upload_attached(self,image_path):
+        with self.locked():
+            _, path, manifest = self.read_manifest(image_path)
+            manifest['status'] = 'attached'
+            self.write_manifest(path,manifest)
+
+    @contextmanager
+    def reference_lease(self,image_path,owner_type,owner_id,purpose):
+        """Future writers acquire BEFORE DB record locks; commit inside, then mark attached.
+
+        Do not call other locking helpers inside this context. A crash after DB commit
+        is repaired by cleanup's current-read reference scan.
+        """
+        with self.locked():
+            manifest = self._validate(image_path,owner_type,owner_id,purpose)
+            yield manifest
+            manifest['status'] = 'attached'
+            self.write_manifest(self.paths(image_path)[1],manifest)
+
+    def discard(self,image_path):
+        with self.locked():
+            target, path = self.paths(image_path)
+            target.unlink(missing_ok=True)
+            path.unlink(missing_ok=True)
+
+    def cleanup(self,session,apply=False,now=None):
+        cutoff = (now or datetime.now(timezone.utc))-timedelta(hours=self.settings.upload_retention_hours)
+        result = dict(candidates=0,deleted=0,repaired=0,errors=0)
+        references = [('restaurant','cover_image_path'),('dish','image_path'),
+                      ('restaurant_submission','cover_image_path'),('dish_submission','image_path'),
+                      ('community_note_image','image_path')]
+        with self.locked():
+            for path in self.meta.glob('*.json'):
+                try:
+                    if not path.resolve().is_relative_to(self.meta):
+                        continue
+                    raw = json.loads(path.read_text(encoding='utf-8'))
+                    target, canonical, manifest = self.read_manifest(raw['image_path'])
+                    if canonical != path or manifest['status'] != 'temporary':
+                        continue
+                    referenced = any(session.scalar(text(f'SELECT 1 FROM {table} WHERE {column}=:path LIMIT 1 FOR SHARE'),
+                                     {'path':manifest['image_path']}) for table,column in references)
+                    if referenced:
+                        if apply:
+                            manifest['status'] = 'attached'
+                            self.write_manifest(path,manifest)
+                            result['repaired'] += 1
+                        continue
+                    uploaded = datetime.fromisoformat(manifest['uploaded_at'])
+                    if uploaded.tzinfo is None:
+                        raise ValueError()
+                    if uploaded.astimezone(timezone.utc) > cutoff:
+                        continue
+                    result['candidates'] += 1
+                    if apply:
+                        target.unlink(missing_ok=True)
+                        path.unlink()
+                        result['deleted'] += 1
+                except (OSError,ValueError,KeyError,TypeError,APIError):
+                    result['errors'] += 1
+        return result
+
+
