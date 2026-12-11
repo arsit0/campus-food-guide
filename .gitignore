@@ -38,6 +38,8 @@ desktop.ini
 
 # Local uploads
 backend/uploads/
+backend/.upload_metadata/
+backend/.uploads_staging/
 uploads/
 
 # Original collected photos

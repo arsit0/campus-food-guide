@@ -1,0 +1,24 @@
+{
+  "module": "BE-05",
+  "note": "合成示例，路径、大小及 request_id 仅用于展示结构；无真实 Token。",
+  "upload": {
+    "method": "POST",
+    "path": "/api/uploads/images",
+    "headers": {"Authorization": "Bearer <ordinary-user-jwt-or-admin-token>"},
+    "content_type": "multipart/form-data; boundary=<generated-by-client>",
+    "fields": {"file": "<binary PNG>", "purpose": "dish_image"},
+    "response_status": 200,
+    "response": {"data": {
+      "image_path": "uploads/dish_image/2026/12/8fa23c9e80ab4a72b052aa1de1984ab3.png",
+      "url": "https://images.example.test/uploads/dish_image/2026/12/8fa23c9e80ab4a72b052aa1de1984ab3.png",
+      "mime_type": "image/png", "size_bytes": 1024
+    }}
+  },
+  "errors": [
+    {"scenario": "missing token", "status": 401, "response": {"error": {"code": "AUTH_REQUIRED", "message": "需要登录", "details": {}}, "request_id": "synthetic-request-id"}},
+    {"scenario": "admin uploading note_image", "status": 403, "response": {"error": {"code": "FORBIDDEN", "message": "无权执行此操作", "details": {}}, "request_id": "synthetic-request-id"}},
+    {"scenario": "invalid purpose", "status": 400, "response": {"error": {"code": "VALIDATION_ERROR", "message": "请求参数不合法", "details": {}}, "request_id": "synthetic-request-id"}},
+    {"scenario": "byte or pixel limit exceeded", "status": 413, "response": {"error": {"code": "FILE_TOO_LARGE", "message": "图片超过配置上限", "details": {}}, "request_id": "synthetic-request-id"}},
+    {"scenario": "HEIC or corrupt image", "status": 415, "response": {"error": {"code": "UNSUPPORTED_MEDIA_TYPE", "message": "图片格式不支持或无法解码", "details": {}}, "request_id": "synthetic-request-id"}}
+  ]
+}

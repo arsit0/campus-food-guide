@@ -138,3 +138,35 @@ Business code only flushes; get_current_admin with function scope owns commit/ro
 the identity/session locks until the endpoint finishes. No changes to public user APIs or migrations.
 Reviews, submissions, notes, category CRUD and uploads are outside this phase.
 See docs/BE-08B_PHASE1_FRONTEND_GUIDE.md and the matching implementation/test reports and API examples.
+
+## BE-05 image upload and local storage
+
+Install the updated requirements (Pillow and python-multipart). POST /api/uploads/images accepts
+multipart file plus purpose (restaurant_cover/dish_image/note_image), one image per request.
+Use an ordinary-user JWT for all purposes; administrator adm_ sessions allow only cover/dish images.
+Authentication delegates to the existing dependencies; no new login or business endpoints are added.
+The response data contains image_path, url, mime_type and final size_bytes. JPEG/PNG/WebP are decoded
+and validated; client names/MIME are ignored. HEIC/HEIF are rejected with 415.
+
+Copy upload settings from .env.example. Provisional development defaults are 8 MiB, 16 million
+decoded pixels (summed across animation frames), edge 8192, compression threshold 512 KiB,
+quality 85 and temporary retention 24 hours. Non-development/test environments require an explicit
+HTTPS public URL and all six numeric settings. Paths are relative to startup cwd when configured
+as relative paths; start from backend. Keep metadata and staging private, with persistent storage.
+The static /uploads mount serves UUID image URLs; anyone holding a URL can read it.
+
+Below the threshold, bytes remain unchanged except the owner-approved EXIF Orientation != 1
+exception: orientation is physically applied and the same format is re-encoded once. Threshold
+compression and EXIF normalization reasons are distinct in manifests. Re-encoding removes EXIF/GPS
+and preserves transparency, dimensions/aspect (apart from orientation swaps), with no upscaling.
+Unchanged files retain their original metadata. size_bytes always describes the actual stored file.
+
+Run python -m app.cli.cleanup_uploads for a dry-run; only --apply deletes expired unreferenced
+temporary files and repairs referenced manifests to attached. All five existing DB image fields
+are checked before deletion. Deletion failures retain metadata for retry; attached files are kept.
+No scheduler is installed. For future business writes, use LocalStorageService.reference_lease
+before DB record locks, commit within the context, then let it mark attached. Do not nest file locks.
+DB-commit/manifest-update crash recovery is performed by cleanup's database reference scan.
+
+See docs/BE-05_IMPLEMENTATION_REPORT.md, BE-05_TEST_REPORT.md, BE-05_API_EXAMPLES.json and
+BE-05_FRONTEND_GUIDE.md for configuration, helper semantics, limitations and real test results.
