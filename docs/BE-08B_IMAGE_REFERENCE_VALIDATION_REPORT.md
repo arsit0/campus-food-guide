@@ -45,4 +45,10 @@
 
 ## 提交与 CI 记录
 
-实现提交、Push CI 和 PR CI 的实际 SHA/链接将在推送并核实后补录。实际本地测试见测试报告，不使用旧模块测试数代替本轮结果。
+实现提交：`3bf3decba7652c65b983f0263b81bc7ffcb9ca69`（fix(admin): validate image references within storage lease）。原生 Git HTTPS 传输异常后，通过 GitHub Git Data API 上传完全相同的 blobs/tree/commit，逐一核对 SHA，并确认分支仍在原 parent 后才非强制快进；没有重写提交或更改作者/父节点。文档补录提交同样不改变实现逻辑。
+
+- [Push CI #28](https://github.com/arsit0/campus-food-guide/actions/runs/48713195722)：success，448 passed, 1 warning in 52.10s。
+- [PR CI #29](https://github.com/arsit0/campus-food-guide/actions/runs/48713466404)：success，448 passed, 1 warning in 61.23s。
+- [PR #12](https://github.com/arsit0/campus-food-guide/pull/12)：目标 backend-v1.0，创建时 base 为指定 1e8809f，保持 open / unmerged。
+
+以上链接对应实现提交的已验证运行；最终文档补录 HEAD 的 Push/PR CI 另在 PR 描述及最终交付中核实。完整本地测试为 448 passed（基线 396 + 新增 52），见测试报告。无未完成的本轮代码项；人工联调和部署未执行，不声称完成。

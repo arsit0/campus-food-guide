@@ -46,7 +46,14 @@ BE-00、BE-02、BE-03、BE-04、BE-08a、BE-08b 原六接口和 BE-05 上传/完
 
 ## Git、CI 和未完成事项
 
-基线为 1e8809f233c13a08e5c1ab7ae3a0085be19f4beb，开发分支初始任务书提交为 3acc38e5ee2cca1424feae32570a0f2b9f79d609。实现提交和实际 Push/PR CI 链接在推送验证后补录，不能以基线 396 项或此前 CI 替代本轮验收。
+基线为 1e8809f233c13a08e5c1ab7ae3a0085be19f4beb，开发分支初始任务书提交为 3acc38e5ee2cca1424feae32570a0f2b9f79d609。实现提交为 `3bf3decba7652c65b983f0263b81bc7ffcb9ca69`。
+
+| 本轮实现提交的 CI | 状态 | 实际日志 |
+|---|---|---|
+| [Push #28](https://github.com/arsit0/campus-food-guide/actions/runs/48713195722) | completed / success | 448 passed, 1 warning in 52.10s |
+| [PR #29](https://github.com/arsit0/campus-food-guide/actions/runs/48713466404) | completed / success | 448 passed, 1 warning in 61.23s |
+
+[PR #12](https://github.com/arsit0/campus-food-guide/pull/12) 已创建，目标 backend-v1.0，保持打开未合并。报告补录只修改文档；最终 HEAD 的 Push/PR CI 在最终交付及 PR 描述另行确认，不能用上述旧 SHA 运行代替最终 HEAD 检查。
 
 沿用 Backend CI：Python 3.12、mysql:8.0.46、RUN_DB_INTEGRATION=1、pytest -q。未改 CI 配置。PR 目标 backend-v1.0，保持打开，不自动合并。
 

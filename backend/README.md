@@ -191,3 +191,6 @@ Do not reuse an attached image for a different record. Public API fields and aut
 
 See docs/BE-08B_IMAGE_REFERENCE_VALIDATION_REPORT.md and the matching TEST_REPORT for lock order,
 failure recovery, the complete regression results and CI delivery records. No frontend code was changed.
+
+Implementation 3bf3dec passed all 448 tests locally and in Push/PR CI. PR #12 targets backend-v1.0
+and remains open for review; the reports record the exact implementation SHA and verified CI links.
