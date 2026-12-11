@@ -110,19 +110,33 @@ class LocalStorageService:
         except (OSError,ValueError,KeyError,TypeError):
             raise upload_error(400) from None
 
+    def _validate_file(self,target,manifest):
+        """Check stored bytes under the caller's existing file lock; never mutate metadata."""
+        try:
+            expected = manifest['size_bytes']
+            if type(expected) is not int or not 0 < expected <= self.settings.upload_max_bytes:
+                raise ValueError()
+            digest, size = sha256(), 0
+            with target.open('rb') as handle:
+                if os.fstat(handle.fileno()).st_size != expected:
+                    raise ValueError()
+                while chunk := handle.read(65536):
+                    size += len(chunk)
+                    if size > self.settings.upload_max_bytes:
+                        raise ValueError()
+                    digest.update(chunk)
+            if size != expected or digest.hexdigest() != manifest['sha256']:
+                raise ValueError()
+        except (OSError,ValueError,KeyError,TypeError):
+            raise upload_error(400) from None
+
     def _validate(self,image_path,owner_type,owner_id,purpose):
         target, manifest_path, manifest = self.read_manifest(image_path)
         if (manifest['owner_type'],manifest['owner_id'],manifest['purpose']) != (owner_type,owner_id,purpose):
             raise upload_error(403)
         if manifest['status'] != 'temporary':
             raise upload_error(400)
-        try:
-            if target.stat().st_size != manifest['size_bytes'] or target.stat().st_size > self.settings.upload_max_bytes:
-                raise ValueError()
-            if sha256(target.read_bytes()).hexdigest() != manifest['sha256']:
-                raise ValueError()
-        except (OSError,ValueError,KeyError):
-            raise upload_error(400) from None
+        self._validate_file(target,manifest)
         return manifest
 
     def validate_upload_reference(self,image_path,owner_type,owner_id,purpose):
@@ -131,7 +145,8 @@ class LocalStorageService:
 
     def mark_upload_attached(self,image_path):
         with self.locked():
-            _, path, manifest = self.read_manifest(image_path)
+            target, path, manifest = self.read_manifest(image_path)
+            self._validate_file(target,manifest)
             manifest['status'] = 'attached'
             self.write_manifest(path,manifest)
 
@@ -145,6 +160,7 @@ class LocalStorageService:
         with self.locked():
             manifest = self._validate(image_path,owner_type,owner_id,purpose)
             yield manifest
+            self._validate_file(self.paths(image_path)[0],manifest)
             manifest['status'] = 'attached'
             self.write_manifest(self.paths(image_path)[1],manifest)
 
@@ -172,6 +188,7 @@ class LocalStorageService:
                     referenced = any(session.scalar(text(f'SELECT 1 FROM {table} WHERE {column}=:path LIMIT 1 FOR SHARE'),
                                      {'path':manifest['image_path']}) for table,column in references)
                     if referenced:
+                        self._validate_file(target,manifest)
                         if apply:
                             manifest['status'] = 'attached'
                             self.write_manifest(path,manifest)

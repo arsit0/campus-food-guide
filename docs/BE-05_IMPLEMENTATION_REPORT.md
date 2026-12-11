@@ -1,7 +1,7 @@
 # BE-05 图片上传与存储实现报告
 
 日期：2026-12-11。范围仅为 BE-05；基线 b94bc02342e65073f219cd4379b06f5c289ff068，分支 backend/be-05-image-upload。
-本分支叠加于尚未合并的 PR #10；本轮按负责人要求只提交、Push 和检查 Push CI，不创建 PR、不操作 PR #10。
+最初分支叠加于 PR #10；本次完整性修复开始时 PR #10 已合并，远程 backend-v1.0 为 96963e4e23ddeeb188a879c90d52b343f10561ec。修复以现有 HEAD c942cb514062133c39ad17adc395e9133edab098 为起点，不重置或覆盖历史。本轮按负责人要求只提交、Push 和检查 Push CI，不创建 PR、不操作 PR #10。
 
 ## 已实现
 
@@ -44,15 +44,23 @@ manifest 的 reencode_reasons 分别记录 `compression_threshold`（达到阈�
 
 图片与 JSON 均通过临时文件、fsync、原子 replace 写入，清单先于图片发布。正常异常回收两者；删除图片失败时保留清单供重试。硬中断可能留下清单存在而图片缺失的临时状态，过期清理可回收；临时写入目录不在静态目录。清理与引用 helper 通过同机文件锁互斥。
 
-清理使用数据库当前加锁读检查 restaurant.cover_image_path、dish.image_path、restaurant_submission.cover_image_path、dish_submission.image_path、community_note_image.image_path；任一引用均保护图片并在 apply 时修复 attached，包含待审核/下架记录。无引用、已过保留期、仍 temporary 才删除；attached 永不删除。删除失败保留可重试清单，输出 errors 并返回非零退出码。
+清理使用数据库当前加锁读检查 restaurant.cover_image_path、dish.image_path、restaurant_submission.cover_image_path、dish_submission.image_path、community_note_image.image_path；任一引用均保护图片，包含待审核/下架记录。只有文件完整才在 apply 时修复 attached；引用存在但图片缺失或损坏时，保留文件、清单和数据库记录原状，不归档，errors 增加 1。无引用、已过保留期、仍 temporary 才删除；attached 永不删除。删除失败保留可重试清单，输出 errors 并返回非零退出码。
 
 该方案适用于本阶段单机 LocalStorage，不提供跨主机分布式文件锁。MySQL 与文件系统没有共同原子事务；DB 已提交但 manifest 更新前崩溃时，由引用扫描修复。
 
 ## 后续模块复用约定
 
-`validate_upload_reference(image_path, owner_type, owner_id, purpose)` 校验规范路径、清单、当前所有者、用途、temporary、实际文件大小和摘要。`mark_upload_attached(image_path)` 在业务成功提交后更新状态，不移动路径。
+`validate_upload_reference(image_path, owner_type, owner_id, purpose)` 校验规范路径、清单、当前所有者、用途、temporary、实际文件大小和摘要。`mark_upload_attached(image_path)` 在业务成功提交后，先校验文件完整性再更新状态，不移动路径。缺失、大小/摘要不匹配或超过当前字节上限均返回 400 VALIDATION_ERROR，原清单不变。
 
-为了同时防止“校验后被清理、业务再提交”的竞态，后续写入应使用 `reference_lease(...)`：先取得该文件锁，再取得业务数据库记录锁，在 context 内校验和 DB commit，正常退出后归档。失败则回滚 DB，不归档。context 内不要再次调用带文件锁的 helper。此锁顺序必须保持；多图应由后续业务在同一租约内统一设计，不能嵌套取得同一锁。本轮未提前接入 BE-06/07/BE-08b 第二阶段。
+为了同时防止“校验后被清理、业务再提交”的竞态，后续写入应使用 `reference_lease(...)`：先取得该文件锁，再取得业务数据库记录锁，在 context 内校验和 DB commit，正常退出前再次检查文件完整性，随后归档。未提交事务失败时由调用方回滚 DB，不归档；若 DB 已提交后才发现文件受损，不能回滚已提交事务，清单保持 temporary 并报错，待文件恢复后再由引用扫描修复。context 内不要再次调用带文件锁的 helper。此锁顺序必须保持；多图应由后续业务在同一租约内统一设计，不能嵌套取得同一锁。本轮未提前接入 BE-06/07/BE-08b 第二阶段。
+
+## 本次完整性修复
+
+根因：直接归档和清理的引用恢复分支未复用引用校验中的文件检查；旧边界测试误将“图片已删除但仍可归档”当成允许行为。
+
+新增无锁私有 `_validate_file`，由已持锁的调用方复用：打开文件确认存在，核对实际大小与 manifest.size_bytes，检查当前配置上限，分块计算并核对实际 SHA-256。普通引用校验、直接归档、租约退出归档、清理的数据库引用分支全部使用同一逻辑；未引入嵌套文件锁或更改 DB 事务顺序。
+
+dry-run 也检查引用文件完整性并统计 errors，但不写入或删除任何文件/清单；apply 检测到完整性错误时 CLI 返回 1。未引用的过期临时文件继续按原规则清理，即便其文件已经缺失。修正旧边界测试并保留原有成功归档场景，新增缺失、同长度摘要不符、大小不符、当前上限降低及租约退出受损测试；五类真实 MySQL 引用分别验证所有异常情况。实际数量和完整回归结果见测试报告。
 
 ## 清理命令
 

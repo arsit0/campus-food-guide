@@ -217,7 +217,8 @@ def test_cleanup_dry_run_apply_retry_and_cli(uploads,monkeypatch,capsys):
     ('restaurant','cover_image_path','restaurant_cover'),('dish','image_path','dish_image'),
     ('restaurant_submission','cover_image_path','restaurant_cover'),('dish_submission','image_path','dish_image'),
     ('community_note_image','image_path','note_image')])
-def test_mysql_references_prevent_delete_and_repair(uploads,table,column,purpose):
+@pytest.mark.parametrize('damage',['intact','missing','sha256','size','limit'])
+def test_mysql_references_prevent_delete_and_repair(uploads,table,column,purpose,damage,monkeypatch,capsys):
     admin,settings,_=uploads
     engine,uid=admin[1],admin[5]
     service,path=stored(settings,owner_id=uid,purpose=purpose)
@@ -238,6 +239,31 @@ def test_mysql_references_prevent_delete_and_repair(uploads,table,column,purpose
             if table=='community_note_image':
                 nid=insert('community_note','note_id',user_id=uid,title='test',content='synthetic test')
                 insert(table,'image_id',note_id=nid,image_path=path,sort_order=1)
+        if damage!='intact':
+            target,meta=service.paths(path)
+            if damage=='missing':
+                target.unlink()
+            elif damage=='sha256':
+                data=target.read_bytes()
+                target.write_bytes(bytes([data[0]^1])+data[1:])
+            elif damage=='size':
+                target.write_bytes(target.read_bytes()+b'x')
+            else:
+                service=LocalStorageService(changed(settings,upload_max_bytes=target.stat().st_size-1))
+            before=meta.read_bytes()
+            contents=target.read_bytes() if target.exists() else None
+            monkeypatch.setattr(cleanup_uploads,'get_settings',lambda:service.settings)
+            monkeypatch.setattr(cleanup_uploads,'get_session_factory',lambda:lambda:Session(engine))
+            for argv in ([],['--apply']):
+                assert cleanup_uploads.main(argv)==1
+                assert json.loads(capsys.readouterr().out)==dict(
+                    apply=bool(argv),candidates=0,deleted=0,repaired=0,errors=1)
+                assert meta.read_bytes()==before
+                assert (target.read_bytes() if target.exists() else None)==contents
+                assert service.read_manifest(path)[2]['status']=='temporary'
+                with Session(engine) as session:
+                    assert session.scalar(text(f'SELECT COUNT(*) FROM {table} WHERE {column}=:path'),{'path':path})==1
+            return
         with Session(engine) as session:
             assert service.cleanup(session)==dict(candidates=0,deleted=0,repaired=0,errors=0)
         assert service.read_manifest(path)[2]['status']=='temporary'

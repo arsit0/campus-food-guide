@@ -164,6 +164,11 @@ def test_manifest_and_reference_boundaries(upload_settings):
     target.unlink()
     with pytest.raises(APIError):
         service.validate_upload_reference(path,'user',1,'note_image')
+    before=meta.read_bytes()
+    with pytest.raises(APIError):
+        service.mark_upload_attached(path)
+    assert meta.read_bytes()==before
+    target.write_bytes(image_bytes())
     service.mark_upload_attached(path)
     with pytest.raises(APIError):
         service.validate_upload_reference(path,'user',1,'note_image')
@@ -181,6 +186,41 @@ def test_reference_lease_commit_and_failure(upload_settings):
     with service.reference_lease(path,'user',1,'note_image'):
         pass
     assert service.read_manifest(path)[2]['status']=='attached'
+
+
+@pytest.mark.parametrize('damage',['missing','sha256','size','limit'])
+def test_mark_attached_requires_file_integrity(upload_settings,damage):
+    service,path=stored(upload_settings)
+    target,meta=service.paths(path)
+    before=meta.read_bytes()
+    if damage=='missing':
+        target.unlink()
+    elif damage=='sha256':
+        data=target.read_bytes()
+        target.write_bytes(bytes([data[0]^1])+data[1:])  # Same length: must check digest.
+    elif damage=='size':
+        target.write_bytes(target.read_bytes()+b'x')
+    else:
+        service=LocalStorageService(changed(upload_settings,upload_max_bytes=target.stat().st_size-1))
+    with pytest.raises(APIError) as exc:
+        service.mark_upload_attached(path)
+    assert exc.value.status_code==400 and exc.value.code=='VALIDATION_ERROR'
+    assert meta.read_bytes()==before and service.read_manifest(path)[2]['status']=='temporary'
+
+
+@pytest.mark.parametrize('damage',['missing','sha256'])
+def test_reference_lease_rechecks_before_archiving(upload_settings,damage):
+    service,path=stored(upload_settings)
+    target,meta=service.paths(path)
+    before=meta.read_bytes()
+    with pytest.raises(APIError):
+        with service.reference_lease(path,'user',1,'note_image'):
+            if damage=='missing':
+                target.unlink()
+            else:
+                data=target.read_bytes()
+                target.write_bytes(bytes([data[0]^1])+data[1:])
+    assert meta.read_bytes()==before
 
 
 @pytest.mark.parametrize('failure',['manifest','image'])
