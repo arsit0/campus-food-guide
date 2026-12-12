@@ -14,6 +14,11 @@ from app.core.errors import APIError
 from app.services.upload_service import upload_error, PURPOSES
 
 PATH = re.compile(r'uploads/(restaurant_cover|dish_image|note_image)/[0-9]{4}/(?:0[1-9]|1[0-2])/[0-9a-f]{32}\.(jpg|png|webp)')
+IMAGE_REFERENCES = (('restaurant','cover_image_path','restaurant_id'),
+                    ('dish','image_path','dish_id'),
+                    ('restaurant_submission','cover_image_path','submission_id'),
+                    ('dish_submission','image_path','submission_id'),
+                    ('community_note_image','image_path','image_id'))
 
 
 class LocalStorageService:
@@ -150,15 +155,35 @@ class LocalStorageService:
             manifest['status'] = 'attached'
             self.write_manifest(path,manifest)
 
+    def is_referenced(self,session,image_path,current_reference=None):
+        """Current reads under the caller's file lock; exclude only its target record.
+
+        The fixed table/column list is shared with cleanup. DB errors propagate;
+        a failed lookup must never authorize a new reference.
+        """
+        for table,column,primary_key in IMAGE_REFERENCES:
+            query = f'SELECT 1 FROM {table} WHERE {column}=:path'
+            params = {'path':image_path}
+            if current_reference is not None and current_reference[0] == table:
+                query += f' AND {primary_key}<>:current_id'
+                params['current_id'] = current_reference[1]
+            if session.scalar(text(query+' LIMIT 1 FOR SHARE'),params):
+                return True
+        return False
+
     @contextmanager
-    def reference_lease(self,image_path,owner_type,owner_id,purpose):
+    def reference_lease(self,image_path,owner_type,owner_id,purpose,*,session=None,current_reference=None):
         """Future writers acquire BEFORE DB record locks; commit inside, then mark attached.
 
         Do not call other locking helpers inside this context. A crash after DB commit
-        is repaired by cleanup's current-read reference scan.
+        is repaired by cleanup's current-read reference scan. Business binders pass
+        their shared Session so a committed-but-unarchived image cannot be reused.
+        current_reference identifies only their own target, allowing an idempotent race.
         """
         with self.locked():
             manifest = self._validate(image_path,owner_type,owner_id,purpose)
+            if session is not None and self.is_referenced(session,image_path,current_reference):
+                raise APIError(status_code=409,code='CONFLICT',message='图片已被其他记录引用')
             yield manifest
             self._validate_file(self.paths(image_path)[0],manifest)
             manifest['status'] = 'attached'
@@ -173,9 +198,6 @@ class LocalStorageService:
     def cleanup(self,session,apply=False,now=None):
         cutoff = (now or datetime.now(timezone.utc))-timedelta(hours=self.settings.upload_retention_hours)
         result = dict(candidates=0,deleted=0,repaired=0,errors=0)
-        references = [('restaurant','cover_image_path'),('dish','image_path'),
-                      ('restaurant_submission','cover_image_path'),('dish_submission','image_path'),
-                      ('community_note_image','image_path')]
         with self.locked():
             for path in self.meta.glob('*.json'):
                 try:
@@ -185,8 +207,7 @@ class LocalStorageService:
                     target, canonical, manifest = self.read_manifest(raw['image_path'])
                     if canonical != path or manifest['status'] != 'temporary':
                         continue
-                    referenced = any(session.scalar(text(f'SELECT 1 FROM {table} WHERE {column}=:path LIMIT 1 FOR SHARE'),
-                                     {'path':manifest['image_path']}) for table,column in references)
+                    referenced = self.is_referenced(session,manifest['image_path'])
                     if referenced:
                         self._validate_file(target,manifest)
                         if apply:

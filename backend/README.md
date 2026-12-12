@@ -188,6 +188,10 @@ last_used and the business update commit or roll back together. Commit-before-ar
 return an error; cleanup can repair a temporary manifest from an intact DB-referenced file. Reload
 the resource after a network/server error before retrying because the DB may already have committed.
 Do not reuse an attached image for a different record. Public API fields and authentication are unchanged.
+New bindings also pass the shared Session into reference_lease: inside its file lock, current
+FOR SHARE reads check all five business image fields before the target row lock. A temporary
+manifest already referenced by another record returns 409 CONFLICT, including the commit-before-
+archive recovery window. Only the current target record is excluded; query errors reject the write.
 
 See docs/BE-08B_IMAGE_REFERENCE_VALIDATION_REPORT.md and the matching TEST_REPORT for lock order,
 failure recovery, the complete regression results and CI delivery records. No frontend code was changed.

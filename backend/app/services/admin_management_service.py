@@ -66,7 +66,9 @@ class AdminManagementService:
             return self.serialize(record, schema)
 
         if new_image:
-            with self.storage_factory().reference_lease(target, 'admin', admin_id, purpose):
+            table = 'restaurant' if schema is AdminRestaurant else 'dish'
+            with self.storage_factory().reference_lease(target, 'admin', admin_id, purpose,
+                    session=self.repo.session,current_reference=(table,resource_id)):
                 result = apply()
                 # Share the auth Session: commit business changes and last_used together
                 # while cleanup is excluded. Auth's later commit has no pending changes.

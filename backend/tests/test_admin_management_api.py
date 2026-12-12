@@ -6,6 +6,7 @@ from threading import Event, current_thread
 import pytest
 from sqlalchemy import func, select, text, update
 from sqlalchemy.orm import Session
+from sqlalchemy.exc import OperationalError
 
 from app.core.admin_security import token_digest
 from app.core.security import issue_token
@@ -479,9 +480,9 @@ def test_image_lease_lock_commit_order_and_concurrent_cleanup(management,monkeyp
             if cleanup: entered.set()
             yield
     @contextmanager
-    def tracked_lease(self,*args):
+    def tracked_lease(self,*args,**kwargs):
         nonlocal active
-        with lease(self,*args):
+        with lease(self,*args,**kwargs):
             active=True; trace.append('lease')
             try: yield
             finally: active=False
@@ -518,3 +519,174 @@ def test_image_lease_lock_commit_order_and_concurrent_cleanup(management,monkeyp
             assert future.result(timeout=10)==dict(candidates=0,deleted=0,repaired=0,errors=0)
     assert trace==['read','lease','row_lock','commit_inside','attached','auth_commit']
     assert image.exists() and service.read_manifest(path)[2]['status']=='attached'
+
+
+def second_image_target(management,kind):
+    return management[2][1] if kind=='restaurants' else management[3][1]
+
+
+@pytest.mark.parametrize('kind',['restaurants','dishes'])
+def test_committed_unarchived_image_cannot_bind_second_record(management,monkeypatch,kind):
+    admin,token,*_=management
+    client,engine,m,*_=admin
+    first,field,purpose,table=image_target(management,kind)
+    second=second_image_target(management,kind)
+    path=upload_image(management,purpose)
+    with Session(engine) as session:
+        original_second=getattr(session.get(m[table],second),field)
+    original=LocalStorageService.write_manifest
+    def fail(self,destination,manifest):
+        if manifest['status']=='attached': raise OSError('synthetic attachment failure')
+        return original(self,destination,manifest)
+    with monkeypatch.context() as patch:
+        patch.setattr(LocalStorageService,'write_manifest',fail)
+        error(client.patch(f'/api/admin/{kind}/{first}',headers=bearer(token),json={field:path}),500,'INTERNAL_ERROR')
+    service=storage()
+    meta=service.paths(path)[1]
+    before=meta.read_bytes()
+    with Session(engine) as session:
+        assert getattr(session.get(m[table],first),field)==path
+        session.get(m['admin_session'],token_digest(token)).last_used_at=None
+        session.commit()
+    error(client.patch(f'/api/admin/{kind}/{second}',headers=bearer(token),
+                       json={field:path,'description':'must roll back'}),409,'CONFLICT')
+    assert meta.read_bytes()==before and service.read_manifest(path)[2]['status']=='temporary'
+    with Session(engine) as session:
+        assert getattr(session.get(m[table],second),field)==original_second
+        assert session.get(m[table],second).description=='original description'
+        assert session.get(m['admin_session'],token_digest(token)).last_used_at is None
+    # Same-record retry remains ordinary idempotence, even before cleanup repairs metadata.
+    assert request(management,'PATCH',f'{kind}/{first}',json={field:path})['data'][field]==path
+    assert meta.read_bytes()==before
+    with Session(engine) as session:
+        assert service.cleanup(session,apply=True)==dict(candidates=0,deleted=0,repaired=1,errors=0)
+    assert service.read_manifest(path)[2]['status']=='attached'
+    assert request(management,'PATCH',f'{kind}/{first}',json={field:path})['data'][field]==path
+
+
+@pytest.mark.parametrize('kind',['restaurants','dishes'])
+@pytest.mark.parametrize('reference_table',['restaurant','dish','restaurant_submission','dish_submission','community_note_image'])
+def test_temporary_image_checks_all_five_business_reference_fields(management,kind,reference_table):
+    admin,token,rs,ds,cats=management
+    client,engine,m,_,_,ordinary,*_=admin
+    target,field,purpose,table=image_target(management,kind)
+    path=upload_image(management,purpose)
+    extra=[]
+    try:
+        with engine.begin() as conn:
+            def insert(table_name,pk,**values):
+                ident=conn.execute(text(f"INSERT INTO {table_name} ({','.join(values)}) VALUES ({','.join(':'+k for k in values)})"),values).lastrowid
+                extra.append((table_name,pk,ident)); return ident
+            if reference_table in ('restaurant','dish'):
+                model=m[reference_table]
+                image_field='cover_image_path' if reference_table=='restaurant' else 'image_path'
+                key=model.restaurant_id if reference_table=='restaurant' else model.dish_id
+                conn.execute(update(model).where(key==(rs[1] if reference_table=='restaurant' else ds[1])).values(**{image_field:path}))
+            elif reference_table=='restaurant_submission':
+                insert(reference_table,'submission_id',user_id=ordinary,name='synthetic',address='test',cover_image_path=path)
+            elif reference_table=='dish_submission':
+                insert(reference_table,'submission_id',user_id=ordinary,restaurant_id=rs[0],category_id=cats[0],dish_name='synthetic',image_path=path)
+            else:
+                note=insert('community_note','note_id',user_id=ordinary,title='synthetic',content='test')
+                insert(reference_table,'image_id',note_id=note,image_path=path,sort_order=1)
+        before=request(management,'GET',f'{kind}/{target}')['data']
+        meta=storage().paths(path)[1]; manifest_before=meta.read_bytes()
+        error(client.patch(f'/api/admin/{kind}/{target}',headers=bearer(token),json={field:path}),409,'CONFLICT')
+        assert request(management,'GET',f'{kind}/{target}')['data']==before
+        assert meta.read_bytes()==manifest_before
+    finally:
+        with engine.begin() as conn:
+            for name,pk,ident in reversed(extra):
+                conn.execute(text(f'DELETE FROM {name} WHERE {pk}=:id'),{'id':ident})
+
+
+@pytest.mark.parametrize('kind',['restaurants','dishes'])
+def test_reuse_scan_current_read_sees_commit_after_snapshot(management,monkeypatch,kind):
+    admin,token,*_=management
+    client,engine,m,*_=admin
+    target,field,purpose,table=image_target(management,kind)
+    first=second_image_target(management,kind)
+    path=upload_image(management,purpose)
+    original=AdminManagementRepository._get
+    injected=False
+    def get(self,model,key,value,lock):
+        nonlocal injected
+        record=original(self,model,key,value,lock)
+        if model.__table__.name==table and not lock and not injected:
+            injected=True
+            with engine.begin() as conn:
+                conn.execute(update(model).where(key==first).values(**{field:path}))
+            # The caller already established a repeatable-read snapshot before the commit.
+            assert self.session.scalar(text(f'SELECT COUNT(*) FROM {table} WHERE {field}=:path'),{'path':path})==0
+        return record
+    with monkeypatch.context() as patch:
+        patch.setattr(AdminManagementRepository,'_get',get)
+        error(client.patch(f'/api/admin/{kind}/{target}',headers=bearer(token),json={field:path}),409,'CONFLICT')
+    assert injected and storage().read_manifest(path)[2]['status']=='temporary'
+    with Session(engine) as session:
+        assert getattr(session.get(m[table],target),field)!=path
+        assert getattr(session.get(m[table],first),field)==path
+
+
+@pytest.mark.parametrize('kind',['restaurants','dishes'])
+def test_reuse_query_failure_rejects_before_target_row_lock(management,monkeypatch,kind):
+    admin,token,*_=management
+    client,engine,m,*_=admin
+    target,field,purpose,table=image_target(management,kind)
+    path=upload_image(management,purpose)
+    with Session(engine) as session:
+        before=getattr(session.get(m[table],target),field)
+        session.get(m['admin_session'],token_digest(token)).last_used_at=None
+        session.commit()
+    scalar,get=Session.scalar,AdminManagementRepository._get
+    failed=False
+    def fail_query(self,statement,*args,**kwargs):
+        nonlocal failed
+        if str(statement).startswith('SELECT 1 FROM restaurant WHERE cover_image_path=:path'):
+            failed=True
+            raise OperationalError('synthetic reference lookup failure',{},RuntimeError('synthetic'))
+        return scalar(self,statement,*args,**kwargs)
+    def no_target_lock(self,model,key,value,lock):
+        if model.__table__.name==table: assert not lock
+        return get(self,model,key,value,lock)
+    with monkeypatch.context() as patch:
+        patch.setattr(Session,'scalar',fail_query)
+        patch.setattr(AdminManagementRepository,'_get',no_target_lock)
+        error(client.patch(f'/api/admin/{kind}/{target}',headers=bearer(token),json={field:path}),500,'INTERNAL_ERROR')
+    assert failed and storage().read_manifest(path)[2]['status']=='temporary'
+    with Session(engine) as session:
+        assert getattr(session.get(m[table],target),field)==before
+        assert session.get(m['admin_session'],token_digest(token)).last_used_at is None
+
+
+@pytest.mark.parametrize('kind',['restaurants','dishes'])
+def test_concurrent_binding_after_archive_failure_has_only_one_winner(management,monkeypatch,kind):
+    admin,token,*_=management
+    client,engine,m,*_=admin
+    first,field,purpose,table=image_target(management,kind)
+    second=second_image_target(management,kind)
+    path=upload_image(management,purpose)
+    attempted=Event(); future=None
+    lease,write=LocalStorageService.reference_lease,LocalStorageService.write_manifest
+    @contextmanager
+    def tracked(self,*args,**kwargs):
+        if kwargs.get('current_reference')==(table,second): attempted.set()
+        with lease(self,*args,**kwargs): yield
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        def archive_failure(self,destination,manifest):
+            nonlocal future
+            if manifest['status']=='attached':
+                future=pool.submit(lambda:client.patch(f'/api/admin/{kind}/{second}',headers=bearer(token),json={field:path}))
+                assert attempted.wait(5) and not future.done()
+                raise OSError('synthetic archive failure with concurrent binder')
+            return write(self,destination,manifest)
+        with monkeypatch.context() as patch:
+            patch.setattr(LocalStorageService,'reference_lease',tracked)
+            patch.setattr(LocalStorageService,'write_manifest',archive_failure)
+            error(client.patch(f'/api/admin/{kind}/{first}',headers=bearer(token),json={field:path}),500,'INTERNAL_ERROR')
+            error(future.result(timeout=15),409,'CONFLICT')
+    assert storage().read_manifest(path)[2]['status']=='temporary'
+    with Session(engine) as session:
+        assert getattr(session.get(m[table],first),field)==path
+        assert getattr(session.get(m[table],second),field)!=path
+        assert session.scalar(text(f'SELECT COUNT(*) FROM {table} WHERE {field}=:path'),{'path':path})==1

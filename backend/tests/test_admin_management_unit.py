@@ -9,6 +9,7 @@ from pydantic import ValidationError
 from app.schemas.admin_management import DishPatch, RestaurantPatch
 from app.core.errors import APIError
 from app.services.admin_management_service import AdminManagementService
+from app.services.storage_service import IMAGE_REFERENCES, LocalStorageService
 
 
 def test_omitted_fields_and_explicit_null_are_distinct():
@@ -67,8 +68,9 @@ def test_image_patch_planning_and_transaction_order(kind,mode):
         apply_changes=Mock(side_effect=lambda *args:events.append('apply')))
     setattr(repo,kind,get)
     @contextmanager
-    def lease(*args):
+    def lease(*args,session,current_reference):
         assert args==('new.png','admin',7,purpose)
+        assert session is repo.session and current_reference==(kind,1)
         events.append('lease')
         yield
         events.append('attached')
@@ -92,3 +94,22 @@ def test_image_patch_planning_and_transaction_order(kind,mode):
             assert events==(['lock','apply','serialize'] if mode in ('omitted','null') else ['read','lock','apply','serialize'])
             service.storage_factory.assert_not_called()
             repo.session.commit.assert_not_called()
+
+
+@pytest.mark.parametrize('referenced_index',range(5))
+def test_image_reference_scan_uses_current_reads_and_target_scope(referenced_index):
+    session=Mock()
+    session.scalar.side_effect=[None]*referenced_index+[1]
+    service=object.__new__(LocalStorageService)
+    assert service.is_referenced(session,'uploads/synthetic.png',('restaurant',7))
+    assert len(session.scalar.call_args_list)==referenced_index+1
+    for index,call in enumerate(session.scalar.call_args_list):
+        query,params=call.args
+        table,column,pk=IMAGE_REFERENCES[index]
+        assert f'FROM {table} WHERE {column}=:path' in str(query)
+        assert str(query).endswith('LIMIT 1 FOR SHARE')
+        assert params['path']=='uploads/synthetic.png'
+        if table=='restaurant':
+            assert f'{pk}<>:current_id' in str(query) and params['current_id']==7
+        else:
+            assert 'current_id' not in params and 'current_id' not in str(query)
