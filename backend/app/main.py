@@ -13,6 +13,7 @@ from app.api.admin_management import router as admin_management_router
 from app.api.uploads import router as upload_router
 from app.api.submissions import router as submission_router
 from app.api.notes import router as note_router
+from app.api.admin_review import router as admin_review_router
 from app.core.config import get_settings
 from app.core.errors import install_exception_handlers
 from app.core.logging_config import configure_logging
@@ -57,5 +58,6 @@ app.include_router(admin_management_router)
 app.include_router(upload_router)
 app.include_router(submission_router)
 app.include_router(note_router)
+app.include_router(admin_review_router)
 settings.upload_root.mkdir(parents=True,exist_ok=True)
 app.mount('/uploads',StaticFiles(directory=str(settings.upload_root),follow_symlink=False),name='uploads')

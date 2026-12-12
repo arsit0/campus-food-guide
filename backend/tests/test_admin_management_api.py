@@ -133,7 +133,7 @@ def test_patch_all_restaurant_fields_and_clear_nullable(management):
     admin,token,rs,ds,cats=management
     before=request(management,'GET',f'restaurants/{rs[0]}')['data']
     payload=dict(name='New name',address='New address',latitude=23.1234567,longitude=114.1234567,
-                 location_source='admin_map_poi_search',location_accuracy_m=0,location_note='Floor 2',
+                 location_source='admin_map_poi_search',location_accuracy_m=None,location_note='Floor 2',
                  description='New description',cover_image_path=upload_image(management,'restaurant_cover'),status='offline')
     result=request(management,'PATCH',f'restaurants/{rs[0]}',json=payload)['data']
     assert all(result[key]==value for key,value in payload.items())
