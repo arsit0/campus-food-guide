@@ -1,0 +1,84 @@
+{
+  "module": "BE-07",
+  "note": "独立合成示例，不含真实 JWT/图片；approved 示例仅演示已审核数据结构，本轮没有管理员审核 API。",
+  "protected_headers": {"Authorization": "Bearer <ordinary_user_jwt>", "Content-Type": "application/json"},
+  "examples": [
+    {
+      "method": "POST", "path": "/api/notes",
+      "request": {"title": "合成笔记", "content": "完整合成正文", "image_paths": []},
+      "status": 200, "response": {"data": {"note_id": 1, "status": "pending", "created_at": "2026-12-12T02:00:00Z"}}
+    },
+    {
+      "method": "GET", "path": "/api/notes?page=1&page_size=20", "auth": "anonymous",
+      "status": 200, "response": {
+        "data": {"items": [{
+          "note_id": 2, "title": "合成公开笔记", "content": "完整公开正文", "created_at": "2026-12-12T01:00:00Z",
+          "author": {"user_id": 1001, "nickname": "合成用户", "avatar_url": null},
+          "images": [{"image_id": 501, "image_path": "uploads/note_image/2026/12/8fa23c9e80ab4a72b052aa1de1984ab3.png", "sort_order": 1}],
+          "like_count": 1, "is_liked": false, "is_favorited": false
+        }]},
+        "meta": {"page": 1, "page_size": 20, "total": 1, "total_pages": 1}
+      }
+    },
+    {
+      "method": "GET", "path": "/api/notes/2", "auth": "ordinary user",
+      "status": 200, "response": {"data": {
+        "note_id": 2, "title": "合成公开笔记", "content": "完整公开正文", "created_at": "2026-12-12T01:00:00Z",
+        "author": {"user_id": 1001, "nickname": "合成用户", "avatar_url": null},
+        "images": [{"image_id": 501, "image_path": "uploads/note_image/2026/12/8fa23c9e80ab4a72b052aa1de1984ab3.png", "sort_order": 1}],
+        "like_count": 1, "is_liked": true, "is_favorited": false
+      }}
+    },
+    {
+      "method": "GET", "path": "/api/me/notes?page=1&page_size=20",
+      "status": 200, "response": {
+        "data": {"items": [{
+          "note_id": 1, "title": "合成笔记", "content": "完整合成正文", "created_at": "2026-12-12T02:00:00Z",
+          "author": {"user_id": 1001, "nickname": "合成用户", "avatar_url": null},
+          "images": [], "like_count": 0, "is_liked": false, "is_favorited": false,
+          "status": "pending", "review_comment": null, "reviewed_at": null, "deleted_at": null
+        }]},
+        "meta": {"page": 1, "page_size": 20, "total": 1, "total_pages": 1}
+      }
+    },
+    {
+      "method": "POST", "path": "/api/notes/2/like", "request": {},
+      "status": 200, "response": {"data": {"note_id": 2, "is_liked": true, "like_count": 1}}
+    },
+    {
+      "method": "DELETE", "path": "/api/notes/2/like", "request": {},
+      "status": 200, "response": {"data": {"note_id": 2, "is_liked": false, "like_count": 0}}
+    },
+    {
+      "method": "POST", "path": "/api/notes/2/favorite", "request": {},
+      "status": 200, "response": {"data": {"is_favorited": true}}
+    },
+    {
+      "method": "DELETE", "path": "/api/notes/2/favorite", "request": {},
+      "status": 200, "response": {"data": {"is_favorited": false}}
+    },
+    {
+      "method": "GET", "path": "/api/me/favorites?type=note&page=1&page_size=20",
+      "status": 200, "response": {
+        "data": {"items": [{
+          "note_id": 2, "title": "合成公开笔记", "content": "完整公开正文", "created_at": "2026-12-12T01:00:00Z",
+          "author": {"user_id": 1001, "nickname": "合成用户", "avatar_url": null},
+          "images": [{"image_id": 501, "image_path": "uploads/note_image/2026/12/8fa23c9e80ab4a72b052aa1de1984ab3.png", "sort_order": 1}],
+          "like_count": 1, "is_liked": true, "is_favorited": true
+        }]},
+        "meta": {"page": 1, "page_size": 20, "total": 1, "total_pages": 1}
+      }
+    },
+    {
+      "method": "DELETE", "path": "/api/notes/1", "request": {}, "status": 200,
+      "response": {"data": {"note_id": 1, "deleted": true}},
+      "note": "逻辑删除成功；文件清理失败仍可返回此结果，持久任务由 cleanup --apply 重试。"
+    }
+  ],
+  "errors": [
+    {"scenario": "缺少登录", "status": 401, "response": {"error": {"code": "AUTH_REQUIRED", "message": "需要登录", "details": {}}, "request_id": "synthetic-request-id"}},
+    {"scenario": "查看非公开笔记或删除他人笔记", "status": 404, "response": {"error": {"code": "NOT_FOUND", "message": "资源不存在", "details": {}}, "request_id": "synthetic-request-id"}},
+    {"scenario": "图片已有数据库引用", "status": 409, "response": {"error": {"code": "CONFLICT", "message": "图片已被其他记录引用", "details": {}}, "request_id": "synthetic-request-id"}},
+    {"scenario": "图片有待处理删除任务", "status": 409, "response": {"error": {"code": "CONFLICT", "message": "图片正在等待删除", "details": {}}, "request_id": "synthetic-request-id"}}
+  ]
+}

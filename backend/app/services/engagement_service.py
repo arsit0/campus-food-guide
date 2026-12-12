@@ -42,7 +42,8 @@ class EngagementService:
 
     def favorites(self, kind, page, page_size):
         if kind == 'note':
-            rows, total, serialize = [], 0, dish
+            from app.services.note_service import NoteService
+            return NoteService(self.session,self.user_id).page('favorites',page,page_size)
         elif kind == 'dish':
             rows,total = self.catalog.dishes(channel='favorites',favorite_list=True,page=page,page_size=page_size)
             serialize = dish

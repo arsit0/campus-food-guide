@@ -9,7 +9,9 @@ import tempfile
 from uuid import uuid4
 
 from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
 from app.core.errors import APIError
+from app.services.note_image_deletions import NoteImageDeletions
 
 from app.services.upload_service import upload_error, PURPOSES
 
@@ -29,6 +31,7 @@ class LocalStorageService:
         self.staging = self.root.parent / ('.'+self.root.name+'_staging')
         for directory in (self.root,self.meta,self.staging):
             directory.mkdir(parents=True,exist_ok=True)
+        self.deletions=NoteImageDeletions(self)
 
     @contextmanager
     def locked(self):
@@ -139,6 +142,7 @@ class LocalStorageService:
         target, manifest_path, manifest = self.read_manifest(image_path)
         if (manifest['owner_type'],manifest['owner_id'],manifest['purpose']) != (owner_type,owner_id,purpose):
             raise upload_error(403)
+        self.deletions.ensure_not_pending(image_path)
         if manifest['status'] != 'temporary':
             raise upload_error(400)
         self._validate_file(target,manifest)
@@ -195,10 +199,56 @@ class LocalStorageService:
             target.unlink(missing_ok=True)
             path.unlink(missing_ok=True)
 
+    @contextmanager
+    def batch_reference_lease(self,image_paths,owner_type,owner_id,purpose,*,session):
+        if session is None:
+            raise ValueError('A shared Session is required')
+        with self.locked():
+            try:
+                if (type(image_paths) is not list or len(image_paths)>9
+                        or any(not isinstance(p,str) for p in image_paths) or len(set(image_paths))!=len(image_paths)):
+                    raise upload_error(400)
+                manifests=[]
+                for path in image_paths:
+                    manifest=self._validate(path,owner_type,owner_id,purpose)
+                    if self.is_referenced(session,path):
+                        raise APIError(status_code=409,code='CONFLICT',message='图片已被其他记录引用')
+                    manifests.append(manifest)
+                yield manifests
+            except Exception:
+                session.rollback()
+                raise
+            # The caller committed the entire note before any manifest is archived.
+            try:
+                for path,manifest in zip(image_paths,manifests):
+                    target,metadata=self.paths(path)
+                    self._validate_file(target,manifest)
+                    manifest['status']='attached'
+                    self.write_manifest(metadata,manifest)
+            except Exception:
+                raise APIError(status_code=500,code='INTERNAL_ERROR',message='服务器内部错误') from None
+
     def cleanup(self,session,apply=False,now=None):
         cutoff = (now or datetime.now(timezone.utc))-timedelta(hours=self.settings.upload_retention_hours)
         result = dict(candidates=0,deleted=0,repaired=0,errors=0)
         with self.locked():
+            try:
+                tasks=self.deletions.tasks()
+            except APIError:
+                tasks=[]
+                result['errors']+=1
+            if tasks:
+                result.update(deletion_tasks=len(tasks),deletion_candidates=0,deletion_paths=0,
+                              deletion_completed=0,deletion_cancelled=0)
+                for task in tasks:
+                    try:
+                        outcome=self.deletions.process(session,task,apply=apply)
+                        for source,dest in [('candidates','deletion_candidates'),('deleted','deletion_paths'),
+                                            ('completed','deletion_completed'),('cancelled','deletion_cancelled'),('errors','errors')]:
+                            result[dest]+=outcome[source]
+                    except (OSError,APIError,SQLAlchemyError):
+                        session.rollback()
+                        result['errors']+=1
             for path in self.meta.glob('*.json'):
                 try:
                     if not path.resolve().is_relative_to(self.meta):
@@ -206,6 +256,9 @@ class LocalStorageService:
                     raw = json.loads(path.read_text(encoding='utf-8'))
                     target, canonical, manifest = self.read_manifest(raw['image_path'])
                     if canonical != path or manifest['status'] != 'temporary':
+                        continue
+                    # Only a verified deletion job may remove these files, never TTL.
+                    if self.deletions.contains(manifest['image_path']):
                         continue
                     referenced = self.is_referenced(session,manifest['image_path'])
                     if referenced:
@@ -225,6 +278,8 @@ class LocalStorageService:
                         target.unlink(missing_ok=True)
                         path.unlink()
                         result['deleted'] += 1
-                except (OSError,ValueError,KeyError,TypeError,APIError):
+                except (OSError,ValueError,KeyError,TypeError,APIError,SQLAlchemyError) as exc:
+                    if isinstance(exc,SQLAlchemyError):
+                        session.rollback()
                     result['errors'] += 1
         return result

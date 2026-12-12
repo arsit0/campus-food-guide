@@ -7,8 +7,8 @@ from app.services.storage_service import LocalStorageService
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description='Inspect expired temporary uploads; default dry-run')
-    parser.add_argument('--apply',action='store_true',help='Delete unreferenced expired files and repair attached manifests')
+    parser = argparse.ArgumentParser(description='Inspect temporary uploads and durable note deletion jobs; default dry-run')
+    parser.add_argument('--apply',action='store_true',help='Clean expired uploads, repair manifests and retry note image deletion jobs')
     args = parser.parse_args(argv)
     with get_session_factory()() as session:
         result = LocalStorageService(get_settings()).cleanup(session,apply=args.apply)
