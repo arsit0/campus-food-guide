@@ -228,3 +228,6 @@ Rejected resubmission creates a new row and requires a newly uploaded image when
 BE-06_IMPLEMENTATION_REPORT.md, BE-06_TEST_REPORT.md, BE-06_API_EXAMPLES.json and
 BE-06_FRONTEND_GUIDE.md in docs contain the full handoff. Admin review, BE-07, real-device checks
 and deployment are not part of this implementation.
+
+BE-06 implementation d203027 passed all 659 tests locally and in Push/PR CI. PR #13 targets
+backend-v1.0 and remains open; the BE-06 reports record the exact implementation SHA and CI links.

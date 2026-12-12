@@ -50,6 +50,13 @@ python -m pytest -q --tb=short
 
 ## CI、提交与未完成事项
 
-沿用现有 Backend CI：Python 3.12、mysql:8.0.46、RUN_DB_INTEGRATION=1、pytest -q，未更改 CI 配置。当前新提交的 SHA、Push CI 和 PR CI 的实际运行链接核实后记录在 PR 描述与最终交付，不将旧 471 项 CI 作为本轮验收。
+沿用现有 Backend CI：Python 3.12、mysql:8.0.46、RUN_DB_INTEGRATION=1、pytest -q，未更改 CI 配置。实现提交为 `d20302753d847cfdf67ba577bf3a6c914f2aa1ca`，已核实如下实际运行：
+
+| CI | 状态 | 实际日志 |
+|---|---|---|
+| [Push #35](https://github.com/arsit0/campus-food-guide/actions/runs/48918942073) | completed / success | 659 passed, 1 warning in 90.05s |
+| [PR #36](https://github.com/arsit0/campus-food-guide/actions/runs/48919324800) | completed / success | 659 passed, 1 warning in 114.64s |
+
+[PR #13](https://github.com/arsit0/campus-food-guide/pull/13) 已创建，目标 backend-v1.0，保持 open / unmerged。文档补录 HEAD 的 Push/PR CI 在 PR 描述和最终交付中另行验证，不将上述实现 SHA 或旧 471 项 CI 作为最终 HEAD 验收。
 
 PR 目标 backend-v1.0，保持打开，不自动合并。真实设备、Web/小程序人工联调和部署未执行；管理员审核、BE-07 不在本次范围，未实现。文件系统与 DB 非原子、没有幂等键等实际限制已写入实现报告和前端说明。

@@ -48,4 +48,15 @@ GET 保留完整两种 Submission 字段和 null，外层审核状态/时间与�
 
 三类发布入口的职责、无坐标餐厅表单、正式餐厅/active 分类选择、图片先上传、合并分页和重投说明见 FRONTEND_GUIDE；分享笔记为 BE-07 后续职责。本轮无审核接口。500/网络失败先查我的投稿，未提供幂等键，不能盲目重发。后续审核继承已有投稿图片须另行实现受控业务继承，不是本轮任意路径绑定能力。
 
-真实设备、Web/小程序人工联调、部署、管理员审核和 BE-07 未实施。测试环境、实际数量及 CI 记录见 TEST_REPORT；新实现提交和当前 HEAD 的 Push/PR CI 链接以 PR 描述及最终交付核实，不能用旧基线 CI 代替。PR 保持打开等待审查，不自动合并。
+真实设备、Web/小程序人工联调、部署、管理员审核和 BE-07 未实施。测试环境、实际数量见 TEST_REPORT；没有未完成的本轮代码项，未把 CI 成功等同于人工或部署验收。
+
+## 提交和 CI 验证记录
+
+实现提交：`d20302753d847cfdf67ba577bf3a6c914f2aa1ca`（feat(backend): implement BE-06 user submissions），在任务书提交之上增量完成。通过 GitHub Git Data API 上传原始 Git 对象，逐一核对 blob/tree/commit SHA，确认远程 parent 未变化后非强制快进；未重写既有提交或修改受保护分支。
+
+- 本地完整：659 passed, 1 warning in 113.03s，471 基线 + 188 新增，无 skip/xfail。
+- [Push CI #35](https://github.com/arsit0/campus-food-guide/actions/runs/48918942073)：success，659 passed, 1 warning in 90.05s。
+- [PR CI #36](https://github.com/arsit0/campus-food-guide/actions/runs/48919324800)：success，659 passed, 1 warning in 114.64s。
+- [PR #13](https://github.com/arsit0/campus-food-guide/pull/13)：目标 backend-v1.0，base 为指定 0323ea0；保持 open / unmerged。
+
+以上 CI 是实现提交的实际记录。文档补录不改变实现逻辑；补录 HEAD 的 Push/PR CI 在 PR 描述及最终交付中另行核实，不以旧 SHA 运行代替。PR 等待负责人审查，不自动合并。
