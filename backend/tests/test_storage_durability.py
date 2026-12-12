@@ -121,9 +121,53 @@ def test_new_directories_sync_their_entries_and_parents(upload_settings,monkeypa
     def sync(path): assert path.is_dir(); events.append(path)
     monkeypatch.setattr(service,'sync_directory',sync)
     directory=service.root/'new'/'child'; service.make_directory(directory)
-    assert events==[directory.parent,service.root,directory,directory.parent]
+    assert events==list(reversed((service.root,*service.root.parents)))+[
+        directory.parent,service.root,directory,directory.parent]
 
 
 def test_native_directory_sync_platform_boundary(upload_settings):
     service=LocalStorageService(upload_settings)
     assert service.sync_directory(service.meta) is module.DIRECTORY_FSYNC_SUPPORTED
+
+
+@pytest.mark.parametrize('failed_level',['year','month'])
+def test_directory_retry_resyncs_existing_ancestors_before_atomic_write(upload_settings,monkeypatch,failed_level):
+    service=LocalStorageService(upload_settings)
+    year=service.root/'year'; month=year/'month'
+    created=year if failed_level=='year' else month
+    denied=created.parent
+    def fail_after_creation(path):
+        if path==denied and created.is_dir():
+            raise OSError('synthetic parent sync failure after mkdir')
+    with monkeypatch.context() as patch:
+        patch.setattr(service,'sync_directory',fail_after_creation)
+        with pytest.raises(OSError,match='parent sync failure'):
+            service.make_directory(month)
+    assert year.is_dir() and month.is_dir()==(failed_level=='month')
+
+    # A fresh service has no memory of the failed call; recovery relies on disk.
+    retry=LocalStorageService(upload_settings)
+    events=[]; sync=retry.sync_directory
+    def tracked(path):
+        events.append(path)
+        return sync(path)
+    with monkeypatch.context() as patch:
+        patch.setattr(retry,'sync_directory',tracked)
+        retry.make_directory(month)
+    assert service.root in events and denied in events and month.is_dir()
+    assert events.index(service.root)<events.index(year)
+    assert events.count(denied)>=1
+
+    destination=month/'image'; events=[]
+    fsync,replace=module.os.fsync,module.os.replace
+    def file_sync(fd): events.append('file'); return fsync(fd)
+    def replaced(source,target):
+        assert events==['file']; replace(source,target); events.append('replace')
+    def directory_sync(path):
+        assert destination.read_bytes()==b'recovered'; events.append(path)
+    with monkeypatch.context() as patch:
+        patch.setattr(module.os,'fsync',file_sync)
+        patch.setattr(module.os,'replace',replaced)
+        patch.setattr(retry,'sync_directory',directory_sync)
+        retry.atomic_write(destination,b'recovered',retry.staging)
+    assert events==['file','replace',month,retry.staging]

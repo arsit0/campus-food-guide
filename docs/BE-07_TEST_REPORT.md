@@ -1,6 +1,6 @@
 # BE-07 测试报告
 
-日期：2026-12-12。第二轮整改后完整实际结果：**839 passed, 1 warning in 176.36s (0:02:56)**，原有 807 项 + 本轮新增 32 项，无失败、无 skip/xfail。以下原实施记录保留，第二轮详细记录见文末。
+日期：2026-12-12。第三轮整改后完整实际结果：**841 passed, 1 warning in 172.18s (0:02:52)**，第三轮基线 839 项 + 新增 2 项，无失败、无 skip/xfail。以下原实施及第二轮记录保留，第三轮详细记录见文末。
 
 ## 环境、命令与数量
 
@@ -84,3 +84,17 @@ python -m pytest tests/test_storage_durability.py tests/test_note_deletions.py -
 完整本地回归使用文首环境变量执行 python -m pytest -q --tb=short，实际 **839 passed, 1 warning in 176.36s (0:02:56)**；原有 807 项与新增 32 项全部通过，无 skip/xfail。真实 MySQL 8.0.46 的表集合前后保持原有 15 张，既有 DDL 语句捕获断言通过，Git 中数据库/Migration/冻结契约无变化。唯一 warning 仍为原有 Starlette/httpx 弃用提示。
 
 Push/PR CI 的最终 SHA、运行链接和日志数量将在运行完成后记入 PR #14 第二轮整改记录，避免将旧 807 项 CI 当成本轮结果。平台保证边界详见实现报告：Windows 不承诺目录掉电持久化，POSIX 依赖底层兑现 fsync；没有真实掉电试验。
+
+## 第三轮局部整改测试（2026-12-12）
+
+起点 db3459757156dcc403ad3c3a7f03a1d3481c19e0；原有 839 项保留，新增 2 项参数化目录重试回归，实际总数 841 项。不改测试框架、不增加 skip/xfail。
+
+专项命令：python -m pytest tests/test_storage_durability.py -q --tb=short。实际结果：**16 passed in 1.09s**（14 原有 + 2 新增）。
+
+新增用例 test_directory_retry_resyncs_existing_ancestors_before_atomic_write 分别在 year.parent 和 month.parent 同步时注入 OSError，验证异常确实上抛，以及失败后已创建的目录仍存在。随后恢复正常同步、使用新实例重试，spy 委托真实平台 sync_directory，检查 year.parent 再次同步、祖先先于子目录、month 成功存在。两个场景分别覆盖 missing 非空和目录全部已存在，原 missing-only 实现均不能满足 root 被重新同步的断言。最后真实写入、fsync、replace 并观察目标和 staging 同步顺序，验证写入内容。Windows 目录同步策略仍不执行不支持的打开操作；Linux CI 使用真实目录 fsync。
+
+原有目录创建顺序测试保留，增加已有祖先链同步前缀的精确断言；原创建顺序仍保持。原 POSIX 描述符关闭/异常测试、Windows 正常上传、替换前/后故障及所有原子写入测试继续通过。
+
+完整本地回归使用文首命令与环境变量，Python 3.12.10 + 真实 MySQL 8.0.46，实际 **841 passed, 1 warning in 172.18s (0:02:52)**。原有 839 项与新增 2 项全部通过，无 skip/xfail；原表集合前后不变及无 DDL 断言通过。唯一 warning 为既有 Starlette/httpx 弃用提示。
+
+Push/PR CI 的准确最终提交、运行链接与日志数量在 PR #14 第三轮整改记录核实，不使用旧运行代替。Windows 不承诺严格目录项掉电持久化；没有执行真实掉电实验。

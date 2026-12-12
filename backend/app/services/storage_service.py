@@ -90,12 +90,15 @@ class LocalStorageService:
         while not current.is_dir():
             missing.append(current)
             current = current.parent
+        # Existing directories may be remnants of an interrupted prior call.
+        # Replay the whole existing chain, including every entry's parent,
+        # before creating children; no in-memory success history is required.
+        for existing in reversed((current, *current.parents)):
+            self.sync_directory(existing)
         for child in reversed(missing):
             child.mkdir(exist_ok=True)
             self.sync_directory(child)
             self.sync_directory(child.parent)
-        if not missing:
-            self.sync_directory(directory.parent)
 
     def atomic_write(self, destination, data, staging):
         fd, temporary = tempfile.mkstemp(dir=staging)
