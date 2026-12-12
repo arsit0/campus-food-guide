@@ -297,3 +297,115 @@ def test_unreadable_jobs_fail_closed_for_binding_and_cleanup(notes,monkeypatch,c
         code,result=cli(f,monkeypatch,capsys,True)
         assert code==1 and result['errors']>=1
     assert service.paths(path)[0].exists() and service.read_manifest(path)[2]['status']=='temporary'
+
+
+def deferred_delete(f,monkeypatch,n=1):
+    nid,paths=prepared(f,n=n); service=storage(f)
+    with monkeypatch.context() as patch:
+        patch.setattr(NoteService,'finish_deletion',lambda *args:None)
+        mutate(f,'DELETE',nid)
+    task,=service.deletions.tasks()
+    return service,task,paths
+
+
+@pytest.mark.parametrize('status',['temporary','attached'])
+def test_deletion_checks_valid_ownership_in_both_manifest_states(notes,monkeypatch,capsys,status):
+    service,task,paths=deferred_delete(notes,monkeypatch)
+    target,meta,value=service.read_manifest(paths[0]); value['status']=status
+    service.write_manifest(meta,value)
+    code,result=cli(notes,monkeypatch,capsys,True)
+    assert code==0 and result['deletion_completed']==1
+    assert not target.exists() and not meta.exists() and not task.exists()
+
+
+@pytest.mark.parametrize('field,value',[
+    ('owner_id','other'),('owner_type','admin'),('purpose','dish_image'),
+    ('image_path','uploads/note_image/2026/12/'+'f'*32+'.png'),('status','invalid'),
+    ('owner_id',True),('mime_type','image/jpeg')])
+def test_deletion_manifest_invalid_binding_fails_closed(notes,monkeypatch,capsys,field,value):
+    f=notes; service,task,paths=deferred_delete(f,monkeypatch)
+    _,meta,manifest=service.read_manifest(paths[0])
+    manifest[field]=f.other_id if value=='other' else value
+    service.write_manifest(meta,manifest); before=snapshot(f)
+    for apply in (False,True):
+        code,result=cli(f,monkeypatch,capsys,apply)
+        assert code==1 and result['errors']>=1 and snapshot(f)==before
+    assert task.exists()
+
+
+@pytest.mark.parametrize('contents',['broken','{}','[]'])
+def test_deletion_corrupt_manifest_preserves_image_and_task(notes,monkeypatch,capsys,contents):
+    service,task,paths=deferred_delete(notes,monkeypatch)
+    target,meta=service.paths(paths[0]); meta.write_text(contents,encoding='utf-8')
+    before=snapshot(notes)
+    assert cli(notes,monkeypatch,capsys,True)[0]==1
+    assert snapshot(notes)==before and target.exists() and task.exists()
+
+
+@pytest.mark.parametrize('absent',['manifest','image','both'])
+def test_deletion_missing_file_boundaries(notes,monkeypatch,capsys,absent):
+    service,task,paths=deferred_delete(notes,monkeypatch)
+    target,meta=service.paths(paths[0]); original=meta.read_bytes()
+    if absent in ('manifest','both'): meta.unlink()
+    if absent in ('image','both'): target.unlink()
+    before=snapshot(notes)
+    code,result=cli(notes,monkeypatch,capsys,True)
+    if absent=='manifest':
+        assert code==1 and result['errors']>=1 and snapshot(notes)==before and task.exists()
+        meta.write_bytes(original)
+        assert cli(notes,monkeypatch,capsys,True)[0]==0
+    else:
+        assert code==0 and result['deletion_completed']==1
+    assert not target.exists() and not meta.exists() and not task.exists()
+
+
+def test_cleanup_foreign_real_upload_is_preserved_with_partial_retry(notes,monkeypatch,capsys):
+    f=notes; service,task,paths=deferred_delete(f,monkeypatch)
+    foreign=upload(f,token=f.other_token)
+    target,meta,manifest=service.read_manifest(foreign)
+    assert manifest['owner_id']==f.other_id and manifest['status']=='temporary'
+    original=(target.read_bytes(),meta.read_bytes())
+    value=service.deletions.read(task); value['image_paths'].append(foreign)
+    task.write_text(json.dumps(value),encoding='utf-8')
+    before=snapshot(f)
+    code,result=cli(f,monkeypatch,capsys)
+    assert code==1 and result['errors']>=1 and snapshot(f)==before
+    code,result=cli(f,monkeypatch,capsys,True)
+    assert code==1 and result['deletion_paths']==1 and result['errors']>=1
+    assert not service.paths(paths[0])[0].exists() and task.exists()
+    assert (target.read_bytes(),meta.read_bytes())==original
+    # Repair only the forged job; the foreign manifest remains unchanged.
+    value['image_paths']=paths; task.write_text(json.dumps(value),encoding='utf-8')
+    assert cli(f,monkeypatch,capsys,True)[0]==0 and not task.exists()
+    assert (target.read_bytes(),meta.read_bytes())==original
+
+
+def test_partial_manifest_failure_then_repair_is_retryable(notes,monkeypatch,capsys):
+    f=notes; service,task,paths=deferred_delete(f,monkeypatch,n=2)
+    target,meta,value=service.read_manifest(paths[1]); original=meta.read_bytes()
+    value['owner_id']=f.other_id; service.write_manifest(meta,value)
+    code,result=cli(f,monkeypatch,capsys,True)
+    assert code==1 and result['deletion_paths']==1 and task.exists()
+    assert all(not p.exists() for p in service.paths(paths[0])) and target.exists() and meta.exists()
+    meta.write_bytes(original)
+    assert cli(f,monkeypatch,capsys,True)[0]==0
+    assert not task.exists() and not target.exists() and not meta.exists()
+
+
+def test_deletion_job_post_replace_sync_error_preserves_live_note(notes,monkeypatch,capsys):
+    from app.services.storage_service import DirectorySyncError
+    f=notes; nid,paths=prepared(f); service=storage(f); before=snapshot(f)
+    original=LocalStorageService.atomic_write
+    def fail_after_replace(self,destination,data,staging):
+        original(self,destination,data,staging)
+        if destination.parent.name=='deletions': raise DirectorySyncError(destination)
+    with monkeypatch.context() as patch:
+        patch.setattr(LocalStorageService,'atomic_write',fail_after_replace)
+        mutate(f,'DELETE',nid,status=500)
+    assert counts(f,nid)==dict(community_note=1,community_note_image=2,note_like=1,note_favorite=1)
+    with Session(f.engine) as session: assert session.get(f.m['community_note'],nid).deleted_at is None
+    assert len(service.deletions.tasks())==1
+    for path,data in before.items(): assert Path(path).read_bytes()==data
+    code,result=cli(f,monkeypatch,capsys,True)
+    assert code==0 and result['deletion_cancelled']==1 and result['deletion_paths']==0
+    assert all(service.paths(p)[0].exists() for p in paths) and service.deletions.tasks()==[]

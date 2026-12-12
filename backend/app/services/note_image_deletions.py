@@ -69,7 +69,7 @@ class NoteImageDeletions:
         self.validate_paths(paths)
         task=dict(version=1,note_id=note_id,owner_id=owner_id,image_paths=paths,
                   created_at=datetime.now(timezone.utc).isoformat().replace('+00:00','Z'))
-        self.root.mkdir(parents=True,exist_ok=True)
+        self.storage.make_directory(self.root)
         path=self.root/(uuid4().hex+'.json')
         self.storage.atomic_write(path,json.dumps(task).encode('utf-8'),self.root)
         return path
@@ -93,9 +93,23 @@ class NoteImageDeletions:
                 if self.storage.is_referenced(session,image_path):
                     result['errors']+=1
                     continue
+                target,manifest=self.storage.paths(image_path)
+                try:
+                    manifest.lstat()
+                except FileNotFoundError:
+                    try:
+                        target.lstat()
+                    except FileNotFoundError:
+                        pass  # Both absent: a safely completed prior attempt.
+                    else:
+                        raise upload_error(400)
+                else:
+                    _,_,value=self.storage.read_manifest(image_path)
+                    if (value['image_path'],value['owner_type'],value['owner_id'],value['purpose']) != (
+                            image_path,'user',task['owner_id'],'note_image'):
+                        raise upload_error(400)
                 result['candidates']+=1
                 if apply:
-                    target,manifest=self.storage.paths(image_path)
                     target.unlink(missing_ok=True)
                     manifest.unlink(missing_ok=True)
                     result['deleted']+=1  # Successfully absent paths, including retries.

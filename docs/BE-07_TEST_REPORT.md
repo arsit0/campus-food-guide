@@ -1,6 +1,6 @@
 # BE-07 测试报告
 
-日期：2026-12-12。完整实际结果：**807 passed, 1 warning in 316.98s (0:05:16)**，无失败、无 skip/xfail。
+日期：2026-12-12。第二轮整改后完整实际结果：**839 passed, 1 warning in 176.36s (0:02:56)**，原有 807 项 + 本轮新增 32 项，无失败、无 skip/xfail。以下原实施记录保留，第二轮详细记录见文末。
 
 ## 环境、命令与数量
 
@@ -51,3 +51,36 @@ python -m pytest -q --tb=short
 基线 51913a62b71efcf4ceb772e7507255bdcfc38d42，起始任务书提交 ab530c858b94793635cdae67c9aceb65f8163d19。当前实现最终提交、Push CI、PR CI 的精确运行链接与日志数量以 PR 描述和最终交付核实，不使用旧 659 项 CI 代替本轮验收。沿用现有 Python 3.12/mysql:8.0.46/RUN_DB_INTEGRATION=1/pytest -q 工作流。
 
 真实设备、人工联调、生产部署未执行；管理员审核不在本轮范围。公开 UUID URL 可由持有者访问，逻辑删除后磁盘失败可暂时残留，恢复依赖持久任务、备份与 cleanup --apply。文件系统与 MySQL 不具备共同原子事务，不声称不存在该边界。PR 目标 backend-v1.0，保持打开、不合并。
+
+## 第二轮整改专项（2026-12-12）
+
+整改起点：98fd01c0c4d7f004f6ad6e93ce67509759304609，分支 backend/be-07-community-notes；原有 807 项测试不删除、不跳过。本轮新增 32 项：test_note_deletions.py 增加 18 项真实 MySQL/文件测试，test_storage_durability.py 增加 14 项单元测试，实际总数 839 项。
+
+专项实际命令（同上述环境变量、同 Python 3.12.10/MySQL 8.0.46）：
+
+```powershell
+python -m pytest tests/test_storage_durability.py tests/test_note_deletions.py -q --tb=short
+```
+
+实际结果：**59 passed, 1 warning in 22.71s**（原删除测试 27 + 新删除测试 18 + 新持久化测试 14）。
+
+| 新增覆盖 | 验证结果 |
+|---|---|
+| temporary/attached 两状态正确所有权 | 允许删除；清除图片、清单、任务 |
+| owner_id、owner_type、purpose、image_path、status、owner_id 类型、MIME 错误 | dry-run/apply 均报错，文件与任务不变 |
+| 损坏 JSON、空对象、数组清单 | 保守拒绝删除，保留图片与任务 |
+| 缺清单/仅缺图片/图片清单均缺失 | 有图片无清单拒绝；有效清单可清理；两者缺失幂等完成 |
+| A 任务注入 B 真实上传路径 | A 安全路径删除；B 图片与 manifest 字节完全不变；错误退出并保留任务；修复任务后重试完成且 B 文件继续不变 |
+| 两图部分成功与清单修复重试 | 第一张安全删除；第二张归属错误保留；恢复后幂等完成 |
+| 删除任务已替换但目录同步失败 | DB 删除不提交，有效图片/关系保留；任务可由 cleanup 安全取消 |
+| 原子写入顺序 | 文件 fsync -> replace -> 目标目录同步；不同目录时再同步 staging |
+| POSIX 目录操作/同步异常 | 正确打开、fsync、关闭；异常也关闭描述符 |
+| Windows 策略 | 不打开目录；正常上传仍执行两次文件 fsync，清单/图片成功写入 |
+| 文件 fsync/跨文件系统 replace 失败 | 保留旧目标、清理临时文件，无非原子复制 |
+| 替换后目标目录/staging 同步失败 | 抛出明确异常，保留新目标 |
+| 图片/清单替换后同步失败 | 保留恢复元数据；已写入图片不被错误删除；清单更新不回滚 |
+| 新建目录/本机目录同步 | 验证新目录与父目录同步顺序；按实际平台执行而非 skip |
+
+完整本地回归使用文首环境变量执行 python -m pytest -q --tb=short，实际 **839 passed, 1 warning in 176.36s (0:02:56)**；原有 807 项与新增 32 项全部通过，无 skip/xfail。真实 MySQL 8.0.46 的表集合前后保持原有 15 张，既有 DDL 语句捕获断言通过，Git 中数据库/Migration/冻结契约无变化。唯一 warning 仍为原有 Starlette/httpx 弃用提示。
+
+Push/PR CI 的最终 SHA、运行链接和日志数量将在运行完成后记入 PR #14 第二轮整改记录，避免将旧 807 项 CI 当成本轮结果。平台保证边界详见实现报告：Windows 不承诺目录掉电持久化，POSIX 依赖底层兑现 fsync；没有真实掉电试验。

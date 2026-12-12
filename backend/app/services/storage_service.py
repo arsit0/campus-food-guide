@@ -22,6 +22,15 @@ IMAGE_REFERENCES = (('restaurant','cover_image_path','restaurant_id'),
                     ('dish_submission','image_path','submission_id'),
                     ('community_note_image','image_path','image_id'))
 
+DIRECTORY_FSYNC_SUPPORTED = os.name == 'posix'
+
+
+class DirectorySyncError(OSError):
+    """Replacement succeeded; preserve the target despite uncertain durability."""
+    def __init__(self, destination):
+        super().__init__('Atomic replacement completed but directory synchronization failed')
+        self.destination = destination
+
 
 class LocalStorageService:
     def __init__(self, settings):
@@ -30,7 +39,7 @@ class LocalStorageService:
         self.meta = settings.upload_metadata_root.resolve()
         self.staging = self.root.parent / ('.'+self.root.name+'_staging')
         for directory in (self.root,self.meta,self.staging):
-            directory.mkdir(parents=True,exist_ok=True)
+            self.make_directory(directory)
         self.deletions=NoteImageDeletions(self)
 
     @contextmanager
@@ -64,14 +73,47 @@ class LocalStorageService:
             raise upload_error(400)
         return target, manifest
 
+    @staticmethod
+    def sync_directory(directory):
+        # Windows does not support this POSIX directory descriptor operation.
+        if not DIRECTORY_FSYNC_SUPPORTED:
+            return False
+        fd = os.open(directory, os.O_RDONLY | getattr(os, 'O_DIRECTORY', 0))
+        try:
+            os.fsync(fd)
+        finally:
+            os.close(fd)
+        return True
+
+    def make_directory(self, directory):
+        missing, current = [], directory
+        while not current.is_dir():
+            missing.append(current)
+            current = current.parent
+        for child in reversed(missing):
+            child.mkdir(exist_ok=True)
+            self.sync_directory(child)
+            self.sync_directory(child.parent)
+        if not missing:
+            self.sync_directory(directory.parent)
+
     def atomic_write(self, destination, data, staging):
         fd, temporary = tempfile.mkstemp(dir=staging)
+        replaced = False
         try:
             with os.fdopen(fd,'wb') as handle:
                 handle.write(data); handle.flush(); os.fsync(handle.fileno())
             os.replace(temporary,destination)
+            replaced = True
+            try:
+                self.sync_directory(destination.parent)
+                if staging.resolve() != destination.parent.resolve():
+                    self.sync_directory(staging)
+            except OSError as exc:
+                raise DirectorySyncError(destination) from exc
         finally:
-            Path(temporary).unlink(missing_ok=True)
+            if not replaced:
+                Path(temporary).unlink(missing_ok=True)
 
     def write_manifest(self, destination, manifest):
         self.atomic_write(destination,json.dumps(manifest,ensure_ascii=False).encode(),self.meta)
@@ -86,12 +128,15 @@ class LocalStorageService:
                         uploaded_at=now.isoformat().replace('+00:00','Z'),mime_type=mime,size_bytes=len(data),
                         sha256=sha256(data).hexdigest(),status='temporary',reencode_reasons=reasons)
         with self.locked():
-            target.parent.mkdir(parents=True,exist_ok=True)
+            self.make_directory(target.parent)
             try:
                 self.write_manifest(manifest_path,manifest)
                 # Manifest first: a process crash can leave a retryable missing-file
                 # manifest, but never a publicly stored image without ownership metadata.
                 self.atomic_write(target,data,self.staging)
+            except DirectorySyncError:
+                # A manifest or image was already replaced. Keep recovery data.
+                raise
             except Exception:
                 # Image first: if deletion fails, preserve a retryable manifest.
                 try:
