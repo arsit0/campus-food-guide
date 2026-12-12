@@ -134,8 +134,9 @@ Dish restaurant/category references must exist; existing offline references are 
 updated_by comes from the authenticated administrator; import_code and creation/audit fields
 cannot be supplied. Restaurant offline changes do not cascade to dish states.
 
-Business code only flushes; get_current_admin with function scope owns commit/rollback and retains
-the identity/session locks until the endpoint finishes. No changes to public user APIs or migrations.
+Ordinary metadata updates only flush; get_current_admin with function scope owns commit/rollback.
+For new image references, the exception described below commits the shared Session inside the file
+lease before it marks the manifest attached. No changes to public user APIs or migrations.
 Reviews, submissions, notes, category CRUD and uploads are outside this phase.
 See docs/BE-08B_PHASE1_FRONTEND_GUIDE.md and the matching implementation/test reports and API examples.
 
@@ -170,3 +171,30 @@ DB-commit/manifest-update crash recovery is performed by cleanup's database refe
 
 See docs/BE-05_IMPLEMENTATION_REPORT.md, BE-05_TEST_REPORT.md, BE-05_API_EXAMPLES.json and
 BE-05_FRONTEND_GUIDE.md for configuration, helper semantics, limitations and real test results.
+
+## BE-08b image reference validation
+
+The existing administrator restaurant/dish PATCH endpoints now validate new non-null image paths
+with BE-05 LocalStorageService.reference_lease. Upload with the same administrator session first:
+restaurant_cover for cover_image_path; dish_image for image_path. Other owners/purposes return 403;
+invalid paths, missing/corrupt manifests or files, and previously attached new references return 400.
+Omitted fields retain the path, null clears it without deleting the file, and an identical current
+path (including a legacy imported path) needs no manifest. A concurrent third-path change detected
+after an identical initial read returns 409 CONFLICT; reload before retrying.
+
+New references use an ordinary read, then the file lease, then the business row lock, flush/serialize
+and shared-Session commit inside that lease. The auth dependency's later commit is empty. Auth
+last_used and the business update commit or roll back together. Commit-before-archive failures
+return an error; cleanup can repair a temporary manifest from an intact DB-referenced file. Reload
+the resource after a network/server error before retrying because the DB may already have committed.
+Do not reuse an attached image for a different record. Public API fields and authentication are unchanged.
+New bindings also pass the shared Session into reference_lease: inside its file lock, current
+FOR SHARE reads check all five business image fields before the target row lock. A temporary
+manifest already referenced by another record returns 409 CONFLICT, including the commit-before-
+archive recovery window. Only the current target record is excluded; query errors reject the write.
+
+See docs/BE-08B_IMAGE_REFERENCE_VALIDATION_REPORT.md and the matching TEST_REPORT for lock order,
+failure recovery, the complete regression results and CI delivery records. No frontend code was changed.
+
+Implementation 3bf3dec passed all 448 tests locally and in Push/PR CI. PR #12 targets backend-v1.0
+and remains open for review; the reports record the exact implementation SHA and verified CI links.
