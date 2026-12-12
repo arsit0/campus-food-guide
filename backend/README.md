@@ -229,5 +229,55 @@ BE-06_IMPLEMENTATION_REPORT.md, BE-06_TEST_REPORT.md, BE-06_API_EXAMPLES.json an
 BE-06_FRONTEND_GUIDE.md in docs contain the full handoff. Admin review, BE-07, real-device checks
 and deployment are not part of this implementation.
 
-BE-06 implementation d203027 passed all 659 tests locally and in Push/PR CI. PR #13 targets
-backend-v1.0 and remains open; the BE-06 reports record the exact implementation SHA and CI links.
+BE-06 implementation d203027 passed all 659 tests locally and in Push/PR CI. PR #13 is merged
+into 51913a6; the BE-06 reports retain the original implementation SHA and CI evidence.
+
+## BE-07 community notes
+
+POST /api/notes publishes a pending note with strict title/content and optional image_paths (0-9,
+distinct). Upload each image as the same ordinary user with purpose=note_image first. Zero-image
+publication never constructs storage. Multi-image publication uses one batch_reference_lease,
+requires the shared Session, validates every file/owner/purpose/current DB reference before any
+business write, then rechecks the user and commits all note/image rows before archiving manifests.
+No nested single-image leases are used. Partial archive failure returns 500 with all DB rows
+committed; existing cleanup repairs the remaining temporary manifests after integrity checks.
+
+GET /api/notes and /api/notes/{id} show only approved, undeleted notes. Optional valid ordinary-user
+tokens personalize flags; invalid tokens never fall back to anonymous. GET /api/me/notes shows only
+the current user's undeleted notes and status/review fields. Public/favorite responses expose full
+content, author, ordered images, like_count and personal flags; they expose no review or favorite
+counts. Lists batch related data in one request RR snapshot; note favorites use favorite-created
+time descending then note ID descending. The existing /api/me/favorites?type=note branch is active.
+
+POST/DELETE /api/notes/{id}/like and /favorite are idempotent and accept only the existing empty-body
+convention. Both require a currently active ordinary user and approved/undeleted target. Writes
+lock user then note; likes use a current-read count inside the transaction. Notes cannot be edited;
+there are no topics, comments, restaurant/dish links, liked-notes list, or administrator review API.
+
+DELETE /api/notes/{id} locks file -> user -> note -> child relations, atomically retains the note
+and its review history, sets deleted_at and clears images/likes/favorites. Before those DB changes,
+an atomic durable job records server-read image paths under APP_UPLOAD_METADATA_ROOT/deletions/.
+After commit, the same file lock covers current-read checks of the deleted note/owner and all five
+business reference fields before removing each image, then its manifest. Files are never removed
+before commit. Only an explicit job may delete attached note images; unrelated files are untouched.
+
+File failures may still return logical deletion success. Pending jobs survive partial deletion or
+process interruption; a held UUID URL may temporarily remain readable until cleanup succeeds.
+Pending deletion jobs also block fresh bindings, including temporary images after archive failure.
+Verified uncommitted jobs are cancelled without deleting valid note files. Invalid/owner-mismatched/
+missing-note jobs and DB lookup failures fail closed, remain private and report errors. An invalid
+historical DB image path rejects deletion without touching the DB or files; investigate server data.
+
+From backend, run `python -m app.cli.cleanup_uploads` for dry-run; add `--apply` to retry jobs and
+perform the original temporary cleanup. No scheduler is installed. Original candidates/deleted/
+repaired/errors counters are retained; only when jobs exist, output adds deletion_tasks,
+deletion_candidates, deletion_paths, deletion_completed and deletion_cancelled. Path counts include
+already-absent paths handled idempotently. Errors cause exit 1. Dry-run changes no jobs/manifests/
+images/DB. Corrupt or unreadable jobs conservatively block new note-image bindings until repaired.
+Keep the entire private metadata directory (including jobs) and uploads on persistent backed-up
+storage. The default backend/.upload_metadata/ is already Git-ignored; never expose it via static
+hosting. UUID image URLs are public to their holders, not authenticated private previews.
+
+See docs/BE-07_IMPLEMENTATION_REPORT.md, BE-07_TEST_REPORT.md, BE-07_API_EXAMPLES.json and
+BE-07_FRONTEND_GUIDE.md for evidence and handoff. Real-device checks, manual integration and
+deployment are not claimed complete; BE-08b review remains a separate task.

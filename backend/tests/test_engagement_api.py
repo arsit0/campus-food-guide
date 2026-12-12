@@ -60,7 +60,10 @@ def engagement():
             conn.execute(text('DELETE FROM app_user WHERE user_id IN (:a,:b)'),dict(a=users[0],b=users[1]))
         assert set(inspect(engine).get_table_names()) == before
         assert not any(s.lstrip().upper().startswith(('CREATE ','ALTER ','DROP ')) for s in statements)
-        assert not any('note_favorite' in s or 'note_like' in s for s in statements)
+        # BE-07 now serves real note favorites; legacy rating/catalog operations
+        # must still never write the note interaction tables.
+        assert not any(('note_favorite' in s or 'note_like' in s) and
+                       s.lstrip().upper().startswith(('INSERT ','UPDATE ','DELETE ')) for s in statements)
 
 
 def call(fixture,method,path,*,who=0,expected=200,**kwargs):
@@ -173,6 +176,7 @@ def test_favorites_pagination_sort_and_note(engagement,kind):
                      dict(uid=users[0],id=targets[0]))
     assert call(engagement,'GET',f'me/favorites?type={kind}&page_size=1')['data']['items'][0][kind+'_id'] == targets[0]
     assert call(engagement,'GET',f'me/favorites?type={kind}&page=100')['data']['items'] == []
+    assert not any('note_favorite' in s or 'note_like' in s for s in engagement[7])
     body = call(engagement,'GET','me/favorites?type=note')
     assert body['data']['items'] == [] and body['meta']['total_pages'] == body['meta']['total'] == 0
 
