@@ -196,5 +196,35 @@ archive recovery window. Only the current target record is excluded; query error
 See docs/BE-08B_IMAGE_REFERENCE_VALIDATION_REPORT.md and the matching TEST_REPORT for lock order,
 failure recovery, the complete regression results and CI delivery records. No frontend code was changed.
 
-Implementation 3bf3dec passed all 448 tests locally and in Push/PR CI. PR #12 targets backend-v1.0
-and remains open for review; the reports record the exact implementation SHA and verified CI links.
+Implementation 3bf3dec passed its initial 448 tests; the subsequent reuse fix brought the baseline
+to 471. PR #12 is merged into 0323ea0; the reports retain the original implementation/CI evidence.
+
+## BE-06 ordinary-user submissions
+
+POST /api/submissions/restaurants accepts name/address plus optional description/cover_image_path;
+users never submit coordinates. POST /api/submissions/dishes accepts restaurant_id/category_id/
+dish_name plus optional description/price/image_path. Both require an ordinary-user JWT, reject
+extra fields, derive user_id from authentication, and create only pending submission rows.
+Active official restaurants and active categories are required for dish submissions. Prices are
+JSON numbers within DECIMAL(10,2), never strings or silently rounded. No official data is created.
+
+GET /api/me/submissions supports optional type=restaurant|dish and page/page_size (1/20, max 100).
+Omitting type uses global UNION ALL pagination: created_at descending, restaurant first on ties,
+then submission_id descending. Full records are fetched in at most two batches in the same request
+RR snapshot as count/page keys. Responses retain nulls, numeric decimals and UTC Z timestamps.
+History includes all three review statuses regardless of official-object visibility. Keys are
+(type, submission_id), since the two tables can have the same ID. No editing/review API is added.
+
+Optional images must first be uploaded by that user with restaurant_cover or dish_image. Creation
+passes the same Session to reference_lease and never supplies current_reference. The file lock and
+existing five-field current-read reuse scan precede business locks; recheck user, restaurant,
+category in that fixed order with current shared reads. Flush/refresh, serialize and commit occur
+inside the lease. Pre-commit failures roll back before leaving the lease; archive failures after
+commit preserve the DB reference for cleanup repair. No-image creation uses the same transaction
+checks without touching storage. GET does not commit business writes.
+
+On 500/network failure, check your submission list before retrying: there is no idempotency key.
+Rejected resubmission creates a new row and requires a newly uploaded image when using an image.
+BE-06_IMPLEMENTATION_REPORT.md, BE-06_TEST_REPORT.md, BE-06_API_EXAMPLES.json and
+BE-06_FRONTEND_GUIDE.md in docs contain the full handoff. Admin review, BE-07, real-device checks
+and deployment are not part of this implementation.
