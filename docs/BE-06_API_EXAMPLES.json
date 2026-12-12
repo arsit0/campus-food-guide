@@ -1,0 +1,66 @@
+{
+  "module": "BE-06",
+  "note": "合成示例；ID、日期和 request_id 为展示值，不包含真实 JWT。图片需先通过当前用户的上传接口取得 image_path。",
+  "headers": {"Authorization": "Bearer <ordinary_user_jwt>", "Content-Type": "application/json"},
+  "examples": [
+    {
+      "method": "POST", "path": "/api/submissions/restaurants",
+      "request": {"name": "合成餐厅", "address": "合成街道一号", "description": null, "cover_image_path": null},
+      "status": 200,
+      "response": {"data": {"submission_id": 1, "status": "pending", "created_at": "2026-12-12T02:00:00Z"}}
+    },
+    {
+      "method": "POST", "path": "/api/submissions/dishes",
+      "request": {"restaurant_id": 10, "category_id": 3, "dish_name": "合成菜品", "description": null, "price": 18.5, "image_path": null},
+      "status": 200,
+      "response": {"data": {"submission_id": 1, "status": "pending", "created_at": "2026-12-12T02:00:00Z"}}
+    },
+    {
+      "method": "GET", "path": "/api/me/submissions?page=1&page_size=20",
+      "status": 200,
+      "response": {
+        "data": {"items": [
+          {
+            "type": "restaurant", "submission_id": 1, "status": "pending", "review_note": null,
+            "created_at": "2026-12-12T02:00:00Z", "reviewed_at": null,
+            "submission": {
+              "submission_id": 1, "user_id": 1001, "name": "合成餐厅", "address": "合成街道一号",
+              "latitude": null, "longitude": null, "location_source": null, "location_accuracy_m": null,
+              "location_note": null, "description": null, "cover_image_path": null, "status": "pending",
+              "reviewer_id": null, "review_note": null, "reviewed_at": null, "approved_restaurant_id": null,
+              "created_at": "2026-12-12T02:00:00Z", "updated_at": "2026-12-12T02:00:00Z"
+            }
+          },
+          {
+            "type": "dish", "submission_id": 1, "status": "pending", "review_note": null,
+            "created_at": "2026-12-12T02:00:00Z", "reviewed_at": null,
+            "submission": {
+              "submission_id": 1, "user_id": 1001, "restaurant_id": 10, "category_id": 3,
+              "dish_name": "合成菜品", "description": null, "price": 18.5, "image_path": null,
+              "status": "pending", "reviewer_id": null, "review_note": null, "reviewed_at": null,
+              "approved_dish_id": null, "created_at": "2026-12-12T02:00:00Z", "updated_at": "2026-12-12T02:00:00Z"
+            }
+          }
+        ]},
+        "meta": {"page": 1, "page_size": 20, "total": 2, "total_pages": 1}
+      }
+    },
+    {
+      "method": "GET", "path": "/api/me/submissions?type=dish&page=2&page_size=20",
+      "status": 200,
+      "response": {"data": {"items": []}, "meta": {"page": 2, "page_size": 20, "total": 1, "total_pages": 1}}
+    },
+    {
+      "scenario": "菜品餐厅不存在或下架", "status": 400,
+      "response": {"error": {"code": "VALIDATION_ERROR", "message": "请求参数不合法", "details": {"field": "restaurant_id"}}, "request_id": "synthetic-request-id"}
+    },
+    {
+      "scenario": "使用其他用户、管理员图片或用途不符", "status": 403,
+      "response": {"error": {"code": "FORBIDDEN", "message": "无权执行此操作", "details": {}}, "request_id": "synthetic-request-id"}
+    },
+    {
+      "scenario": "temporary 图片已被其他业务记录引用", "status": 409,
+      "response": {"error": {"code": "CONFLICT", "message": "图片已被其他记录引用", "details": {}}, "request_id": "synthetic-request-id"}
+    }
+  ]
+}
