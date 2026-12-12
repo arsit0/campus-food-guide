@@ -55,6 +55,13 @@ class AdminManagementService:
 
         def apply():
             record = self.require(get_record(resource_id, lock=True))
+            if schema is AdminRestaurant and changes.keys() & {
+                    'latitude','longitude','location_source','location_accuracy_m'}:
+                source = changes.get('location_source',record.location_source)
+                accuracy = changes.get('location_accuracy_m',record.location_accuracy_m)
+                if source == 'admin_map_poi_search' and accuracy is not None:
+                    raise APIError(status_code=400,code='VALIDATION_ERROR',message='请求参数不合法',
+                                   details={'field':'location_accuracy_m'})
             if target is not None and not new_image and getattr(record,image_field) != target:
                 # Never acquire a file lease after a business row lock.
                 raise APIError(status_code=409, code='CONFLICT', message='资源已被其他请求修改')

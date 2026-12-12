@@ -1,0 +1,581 @@
+{
+  "description": "Captured from isolated synthetic MySQL/API run; IDs and uploaded files are illustrative and fixtures are removed afterward. No usable tokens included. Twelve routes, with two variants of the submission list.",
+  "examples": [
+    {
+      "method": "GET",
+      "path": "/api/admin/submissions",
+      "headers": {
+        "Authorization": "Bearer <admin_token>"
+      },
+      "response_status": 200,
+      "response": {
+        "data": {
+          "items": [
+            {
+              "submission_id": 373,
+              "user_id": 11063,
+              "status": "pending",
+              "reviewer_id": null,
+              "review_note": null,
+              "reviewed_at": null,
+              "created_at": "2026-12-12T12:35:57Z",
+              "updated_at": "2026-12-12T12:35:57Z",
+              "name": "review_be07_be06_a08_a75d562b96e64d0f",
+              "address": "synthetic address",
+              "latitude": null,
+              "longitude": null,
+              "location_source": null,
+              "location_accuracy_m": null,
+              "location_note": null,
+              "description": "original",
+              "cover_image_path": "uploads/restaurant_cover/2026/12/57304b8127944374b5087b4b3f030530.png",
+              "approved_restaurant_id": null,
+              "author": {
+                "user_id": 11063,
+                "nickname": "a08_a75d562b96e64d0f",
+                "avatar_url": null
+              }
+            },
+            {
+              "submission_id": 372,
+              "user_id": 11063,
+              "status": "pending",
+              "reviewer_id": null,
+              "review_note": null,
+              "reviewed_at": null,
+              "created_at": "2026-12-12T12:35:57Z",
+              "updated_at": "2026-12-12T12:35:57Z",
+              "name": "review_be07_be06_a08_a75d562b96e64d0f",
+              "address": "synthetic address",
+              "latitude": null,
+              "longitude": null,
+              "location_source": null,
+              "location_accuracy_m": null,
+              "location_note": null,
+              "description": "original",
+              "cover_image_path": "uploads/restaurant_cover/2026/12/9157ced231c543acb2f6c126d3323c88.png",
+              "approved_restaurant_id": null,
+              "author": {
+                "user_id": 11063,
+                "nickname": "a08_a75d562b96e64d0f",
+                "avatar_url": null
+              }
+            }
+          ]
+        },
+        "meta": {
+          "page": 1,
+          "page_size": 20,
+          "total": 2,
+          "total_pages": 1
+        }
+      },
+      "query": {
+        "type": "restaurant"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/submissions/restaurants/372",
+      "headers": {
+        "Authorization": "Bearer <admin_token>"
+      },
+      "response_status": 200,
+      "response": {
+        "data": {
+          "submission_id": 372,
+          "user_id": 11063,
+          "status": "pending",
+          "reviewer_id": null,
+          "review_note": null,
+          "reviewed_at": null,
+          "created_at": "2026-12-12T12:35:57Z",
+          "updated_at": "2026-12-12T12:35:57Z",
+          "name": "review_be07_be06_a08_a75d562b96e64d0f",
+          "address": "synthetic address",
+          "latitude": null,
+          "longitude": null,
+          "location_source": null,
+          "location_accuracy_m": null,
+          "location_note": null,
+          "description": "original",
+          "cover_image_path": "uploads/restaurant_cover/2026/12/9157ced231c543acb2f6c126d3323c88.png",
+          "approved_restaurant_id": null
+        }
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/submissions/restaurants/372/approve",
+      "headers": {
+        "Authorization": "Bearer <admin_token>"
+      },
+      "response_status": 200,
+      "response": {
+        "data": {
+          "submission": {
+            "submission_id": 372,
+            "user_id": 11063,
+            "status": "approved",
+            "reviewer_id": 11062,
+            "review_note": null,
+            "reviewed_at": "2026-12-12T12:35:57Z",
+            "created_at": "2026-12-12T12:35:57Z",
+            "updated_at": "2026-12-12T12:35:57Z",
+            "name": "review_be07_be06_a08_a75d562b96e64d0f",
+            "address": "synthetic address",
+            "latitude": 22.799534,
+            "longitude": 113.95991,
+            "location_source": "admin_map_poi_search",
+            "location_accuracy_m": null,
+            "location_note": " entry ",
+            "description": "original",
+            "cover_image_path": "uploads/restaurant_cover/2026/12/9157ced231c543acb2f6c126d3323c88.png",
+            "approved_restaurant_id": 11126
+          },
+          "restaurant": {
+            "import_code": null,
+            "status": "active",
+            "created_by": 11062,
+            "updated_by": 11062,
+            "created_at": "2026-12-12T12:35:57Z",
+            "updated_at": "2026-12-12T12:35:57Z",
+            "restaurant_id": 11126,
+            "name": "review_be07_be06_a08_a75d562b96e64d0f",
+            "address": "synthetic address",
+            "latitude": 22.799534,
+            "longitude": 113.95991,
+            "location_source": "admin_map_poi_search",
+            "location_accuracy_m": null,
+            "location_note": " entry ",
+            "description": "original",
+            "cover_image_path": "uploads/restaurant_cover/2026/12/9157ced231c543acb2f6c126d3323c88.png"
+          }
+        }
+      },
+      "json": {
+        "latitude": 22.799534,
+        "longitude": 113.95991,
+        "location_note": " entry "
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/submissions/restaurants/373/reject",
+      "headers": {
+        "Authorization": "Bearer <admin_token>"
+      },
+      "response_status": 200,
+      "response": {
+        "data": {
+          "submission_id": 373,
+          "user_id": 11063,
+          "status": "rejected",
+          "reviewer_id": 11062,
+          "review_note": "Synthetic rejection reason",
+          "reviewed_at": "2026-12-12T12:35:57Z",
+          "created_at": "2026-12-12T12:35:57Z",
+          "updated_at": "2026-12-12T12:35:57Z",
+          "name": "review_be07_be06_a08_a75d562b96e64d0f",
+          "address": "synthetic address",
+          "latitude": null,
+          "longitude": null,
+          "location_source": null,
+          "location_accuracy_m": null,
+          "location_note": null,
+          "description": "original",
+          "cover_image_path": "uploads/restaurant_cover/2026/12/57304b8127944374b5087b4b3f030530.png",
+          "approved_restaurant_id": null
+        }
+      },
+      "json": {
+        "review_note": "Synthetic rejection reason"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/submissions",
+      "headers": {
+        "Authorization": "Bearer <admin_token>"
+      },
+      "response_status": 200,
+      "response": {
+        "data": {
+          "items": [
+            {
+              "submission_id": 385,
+              "user_id": 11063,
+              "status": "pending",
+              "reviewer_id": null,
+              "review_note": null,
+              "reviewed_at": null,
+              "created_at": "2026-12-12T12:35:57Z",
+              "updated_at": "2026-12-12T12:35:57Z",
+              "restaurant_id": 11123,
+              "category_id": 6997,
+              "dish_name": "review_be07_be06_a08_a75d562b96e64d0f",
+              "description": "original",
+              "price": null,
+              "image_path": "uploads/dish_image/2026/12/640ea83b9a49401c9be19b38429e7b5f.png",
+              "approved_dish_id": null,
+              "author": {
+                "user_id": 11063,
+                "nickname": "a08_a75d562b96e64d0f",
+                "avatar_url": null
+              }
+            },
+            {
+              "submission_id": 384,
+              "user_id": 11063,
+              "status": "pending",
+              "reviewer_id": null,
+              "review_note": null,
+              "reviewed_at": null,
+              "created_at": "2026-12-12T12:35:57Z",
+              "updated_at": "2026-12-12T12:35:57Z",
+              "restaurant_id": 11123,
+              "category_id": 6997,
+              "dish_name": "review_be07_be06_a08_a75d562b96e64d0f",
+              "description": "original",
+              "price": null,
+              "image_path": "uploads/dish_image/2026/12/e6514c6fd092431391eeb4c936bc1bed.png",
+              "approved_dish_id": null,
+              "author": {
+                "user_id": 11063,
+                "nickname": "a08_a75d562b96e64d0f",
+                "avatar_url": null
+              }
+            }
+          ]
+        },
+        "meta": {
+          "page": 1,
+          "page_size": 20,
+          "total": 2,
+          "total_pages": 1
+        }
+      },
+      "query": {
+        "type": "dish"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/submissions/dishes/384",
+      "headers": {
+        "Authorization": "Bearer <admin_token>"
+      },
+      "response_status": 200,
+      "response": {
+        "data": {
+          "submission_id": 384,
+          "user_id": 11063,
+          "status": "pending",
+          "reviewer_id": null,
+          "review_note": null,
+          "reviewed_at": null,
+          "created_at": "2026-12-12T12:35:57Z",
+          "updated_at": "2026-12-12T12:35:57Z",
+          "restaurant_id": 11123,
+          "category_id": 6997,
+          "dish_name": "review_be07_be06_a08_a75d562b96e64d0f",
+          "description": "original",
+          "price": null,
+          "image_path": "uploads/dish_image/2026/12/e6514c6fd092431391eeb4c936bc1bed.png",
+          "approved_dish_id": null
+        }
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/submissions/dishes/384/approve",
+      "headers": {
+        "Authorization": "Bearer <admin_token>"
+      },
+      "response_status": 200,
+      "response": {
+        "data": {
+          "submission": {
+            "submission_id": 384,
+            "user_id": 11063,
+            "status": "approved",
+            "reviewer_id": 11062,
+            "review_note": null,
+            "reviewed_at": "2026-12-12T12:35:57Z",
+            "created_at": "2026-12-12T12:35:57Z",
+            "updated_at": "2026-12-12T12:35:57Z",
+            "restaurant_id": 11123,
+            "category_id": 6997,
+            "dish_name": "review_be07_be06_a08_a75d562b96e64d0f",
+            "description": "original",
+            "price": null,
+            "image_path": "uploads/dish_image/2026/12/e6514c6fd092431391eeb4c936bc1bed.png",
+            "approved_dish_id": 16180
+          },
+          "dish": {
+            "import_code": null,
+            "status": "active",
+            "created_by": 11062,
+            "updated_by": 11062,
+            "created_at": "2026-12-12T12:35:57Z",
+            "updated_at": "2026-12-12T12:35:57Z",
+            "dish_id": 16180,
+            "restaurant_id": 11123,
+            "category_id": 6997,
+            "dish_name": "review_be07_be06_a08_a75d562b96e64d0f",
+            "description": "original",
+            "price": null,
+            "image_path": "uploads/dish_image/2026/12/e6514c6fd092431391eeb4c936bc1bed.png",
+            "initial_score": null
+          }
+        }
+      },
+      "json": {}
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/submissions/dishes/385/reject",
+      "headers": {
+        "Authorization": "Bearer <admin_token>"
+      },
+      "response_status": 200,
+      "response": {
+        "data": {
+          "submission_id": 385,
+          "user_id": 11063,
+          "status": "rejected",
+          "reviewer_id": 11062,
+          "review_note": "Synthetic rejection reason",
+          "reviewed_at": "2026-12-12T12:35:57Z",
+          "created_at": "2026-12-12T12:35:57Z",
+          "updated_at": "2026-12-12T12:35:57Z",
+          "restaurant_id": 11123,
+          "category_id": 6997,
+          "dish_name": "review_be07_be06_a08_a75d562b96e64d0f",
+          "description": "original",
+          "price": null,
+          "image_path": "uploads/dish_image/2026/12/640ea83b9a49401c9be19b38429e7b5f.png",
+          "approved_dish_id": null
+        }
+      },
+      "json": {
+        "review_note": "Synthetic rejection reason"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/notes",
+      "headers": {
+        "Authorization": "Bearer <admin_token>"
+      },
+      "response_status": 200,
+      "response": {
+        "data": {
+          "items": [
+            {
+              "note_id": 706,
+              "user_id": 11063,
+              "title": "review_be07_be06_a08_a75d562b96e64d0f",
+              "content": " full original content ",
+              "status": "pending",
+              "reviewer_id": null,
+              "review_comment": null,
+              "reviewed_at": null,
+              "created_at": "2026-12-12T12:35:57Z",
+              "updated_at": "2026-12-12T12:35:57Z",
+              "deleted_at": null,
+              "author": {
+                "user_id": 11063,
+                "nickname": "a08_a75d562b96e64d0f",
+                "avatar_url": null
+              },
+              "images": [
+                {
+                  "image_id": 664,
+                  "image_path": "uploads/note_image/2026/12/b2d8db3aa0044802849ef1b6990506fd.png",
+                  "sort_order": 1
+                }
+              ]
+            },
+            {
+              "note_id": 705,
+              "user_id": 11063,
+              "title": "review_be07_be06_a08_a75d562b96e64d0f",
+              "content": " full original content ",
+              "status": "pending",
+              "reviewer_id": null,
+              "review_comment": null,
+              "reviewed_at": null,
+              "created_at": "2026-12-12T12:35:57Z",
+              "updated_at": "2026-12-12T12:35:57Z",
+              "deleted_at": null,
+              "author": {
+                "user_id": 11063,
+                "nickname": "a08_a75d562b96e64d0f",
+                "avatar_url": null
+              },
+              "images": [
+                {
+                  "image_id": 663,
+                  "image_path": "uploads/note_image/2026/12/cd3ee4c55138487686e2d1da5df2fe91.png",
+                  "sort_order": 1
+                }
+              ]
+            }
+          ]
+        },
+        "meta": {
+          "page": 1,
+          "page_size": 20,
+          "total": 2,
+          "total_pages": 1
+        }
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/notes/705",
+      "headers": {
+        "Authorization": "Bearer <admin_token>"
+      },
+      "response_status": 200,
+      "response": {
+        "data": {
+          "note_id": 705,
+          "user_id": 11063,
+          "title": "review_be07_be06_a08_a75d562b96e64d0f",
+          "content": " full original content ",
+          "status": "pending",
+          "reviewer_id": null,
+          "review_comment": null,
+          "reviewed_at": null,
+          "created_at": "2026-12-12T12:35:57Z",
+          "updated_at": "2026-12-12T12:35:57Z",
+          "deleted_at": null,
+          "author": {
+            "user_id": 11063,
+            "nickname": "a08_a75d562b96e64d0f",
+            "avatar_url": null
+          },
+          "images": [
+            {
+              "image_id": 663,
+              "image_path": "uploads/note_image/2026/12/cd3ee4c55138487686e2d1da5df2fe91.png",
+              "sort_order": 1
+            }
+          ]
+        }
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/notes/705/approve",
+      "headers": {
+        "Authorization": "Bearer <admin_token>"
+      },
+      "response_status": 200,
+      "response": {
+        "data": {
+          "note_id": 705,
+          "user_id": 11063,
+          "title": "review_be07_be06_a08_a75d562b96e64d0f",
+          "content": " full original content ",
+          "status": "approved",
+          "reviewer_id": 11062,
+          "review_comment": null,
+          "reviewed_at": "2026-12-12T12:35:57Z",
+          "created_at": "2026-12-12T12:35:57Z",
+          "updated_at": "2026-12-12T12:35:57Z",
+          "deleted_at": null,
+          "author": {
+            "user_id": 11063,
+            "nickname": "a08_a75d562b96e64d0f",
+            "avatar_url": null
+          },
+          "images": [
+            {
+              "image_id": 663,
+              "image_path": "uploads/note_image/2026/12/cd3ee4c55138487686e2d1da5df2fe91.png",
+              "sort_order": 1
+            }
+          ]
+        }
+      },
+      "json": {}
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/notes/706/reject",
+      "headers": {
+        "Authorization": "Bearer <admin_token>"
+      },
+      "response_status": 200,
+      "response": {
+        "data": {
+          "note_id": 706,
+          "user_id": 11063,
+          "title": "review_be07_be06_a08_a75d562b96e64d0f",
+          "content": " full original content ",
+          "status": "rejected",
+          "reviewer_id": 11062,
+          "review_comment": "Synthetic rejection reason",
+          "reviewed_at": "2026-12-12T12:35:57Z",
+          "created_at": "2026-12-12T12:35:57Z",
+          "updated_at": "2026-12-12T12:35:57Z",
+          "deleted_at": null,
+          "author": {
+            "user_id": 11063,
+            "nickname": "a08_a75d562b96e64d0f",
+            "avatar_url": null
+          },
+          "images": [
+            {
+              "image_id": 664,
+              "image_path": "uploads/note_image/2026/12/b2d8db3aa0044802849ef1b6990506fd.png",
+              "sort_order": 1
+            }
+          ]
+        }
+      },
+      "json": {
+        "review_comment": "Synthetic rejection reason"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/notes/705/offline",
+      "headers": {
+        "Authorization": "Bearer <admin_token>"
+      },
+      "response_status": 200,
+      "response": {
+        "data": {
+          "note_id": 705,
+          "user_id": 11063,
+          "title": "review_be07_be06_a08_a75d562b96e64d0f",
+          "content": " full original content ",
+          "status": "offline",
+          "reviewer_id": 11062,
+          "review_comment": null,
+          "reviewed_at": "2026-12-12T12:35:57Z",
+          "created_at": "2026-12-12T12:35:57Z",
+          "updated_at": "2026-12-12T12:35:57Z",
+          "deleted_at": null,
+          "author": {
+            "user_id": 11063,
+            "nickname": "a08_a75d562b96e64d0f",
+            "avatar_url": null
+          },
+          "images": [
+            {
+              "image_id": 663,
+              "image_path": "uploads/note_image/2026/12/cd3ee4c55138487686e2d1da5df2fe91.png",
+              "sort_order": 1
+            }
+          ]
+        }
+      },
+      "json": {}
+    }
+  ]
+}

@@ -281,3 +281,38 @@ hosting. UUID image URLs are public to their holders, not authenticated private 
 See docs/BE-07_IMPLEMENTATION_REPORT.md, BE-07_TEST_REPORT.md, BE-07_API_EXAMPLES.json and
 BE-07_FRONTEND_GUIDE.md for evidence and handoff. Real-device checks, manual integration and
 deployment are not claimed complete; BE-08b review remains a separate task.
+
+## BE-08b stage 2: submission and community-note review
+
+The twelve /api/admin submission/note list, detail and approve/reject/offline routes use the existing
+function-scoped administrator authentication and shared synchronous Session. Submission lists require
+type=restaurant|dish; all review lists default to status=pending, page=1, page_size=20 (maximum 100).
+Submission lists add author summaries, while detail/reject resources retain the frozen Submission
+fields. Approvals return {submission, restaurant|dish}; note operations return AdminNote.
+
+Only pending submissions may be reviewed. Restaurant approval requires numeric GCJ-02 latitude and
+longitude, optional location_note; the Web administrator must verify the actual POI/branch. Source
+is admin_map_poi_search and accuracy is null. Dish approval requires an explicit {} body, rechecks
+active restaurant/category, and sets initial_score=null. No client identity/review/status/image
+replacement fields are accepted. Rejection requires nonblank review_note (1-500 characters).
+
+Approvals retain auth identity locks, acquire the storage file lock before business locks, validate
+the submitted image's original user ownership/purpose/manifest/bytes, create the official record,
+update review fields and commit the same Session inside the file lock. This controlled inheritance
+retains both historical and official paths; it does not expose arbitrary image rebinding. Temporary
+manifests after a committed submission archive failure are allowed and repaired by existing cleanup.
+No new archive step or post-commit file failure window is introduced.
+
+Notes permit pending -> approved/rejected and approved -> offline only. Rejection requires
+review_comment; approve/offline require explicit {}. Lists exclude deleted notes; ID detail keeps
+read-only history. Review shares the existing note row lock with deletion/likes/favorites and never
+edits content/images or restores deletion. Offline keeps interactions and hides public content.
+
+Narrow PATCH correction: if a restaurant change involves coordinates/source/accuracy, its effective
+admin_map_poi_search source requires null accuracy. Switching from measured accuracy to POI must
+explicitly submit location_accuracy_m:null; zero is not unknown. Unrelated edits to legacy data are
+allowed. Other real measurement sources retain nonnegative accuracy support.
+
+See docs/BE-08B_REVIEW_IMPLEMENTATION_REPORT.md, BE-08B_REVIEW_TEST_REPORT.md,
+BE-08B_REVIEW_API_EXAMPLES.json and BE-08B_REVIEW_FRONTEND_GUIDE.md. No schema/Migration/API
+contract changes, new dependencies, Web implementation, BE-01 import or BE-09 deployment are included.
