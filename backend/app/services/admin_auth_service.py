@@ -12,6 +12,10 @@ class AdminAlreadyExists(Exception):
     pass
 
 
+class AdminNotFound(Exception):
+    pass
+
+
 class AdminAuthService:
     def __init__(self, session):
         self.session = session
@@ -91,6 +95,32 @@ class AdminAuthService:
     def revoke_all_admin_sessions(self, user_id):
         try:
             if self.repo.lock_identity(user_id) is not None:
+                self.repo.revoke_all_admin_sessions(user_id, self.repo.now())
+            self.session.commit()
+        except Exception:
+            self.session.rollback()
+            raise
+
+    def set_admin_access(self, user_id: int, scope: str, *, enabled: bool):
+        """Operator-only transition for an existing credential-backed identity."""
+        if scope not in ('credential', 'account', 'role') or type(enabled) is not bool:
+            raise ValueError('Invalid administrator access change')
+        try:
+            identity = self.repo.lock_identity(user_id)
+            if identity is None:
+                raise AdminNotFound()
+            credential, user = identity
+            if scope == 'role':
+                user.role = 'admin' if enabled else 'user'
+            else:
+                target = credential if scope == 'credential' else user
+                target.status = 'active' if enabled else 'disabled'
+            # The service uses autoflush=False. Persist state before taking session
+            # locks, but never commit a state change separately from revocation.
+            changed = self.session.is_modified(credential) or self.session.is_modified(user)
+            self.session.flush()
+            if not enabled or changed:
+                # Also invalidate legacy sessions when restoring an inactive identity.
                 self.repo.revoke_all_admin_sessions(user_id, self.repo.now())
             self.session.commit()
         except Exception:

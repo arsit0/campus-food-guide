@@ -34,6 +34,9 @@ The readiness endpoint executes SELECT 1 against the configured database. It ret
 - Do not use Base.metadata.create_all(), Alembic autogeneration, or ORM-driven schema changes. Structural changes remain reviewed SQL migrations.
 
 For database integration tests, set RUN_DB_INTEGRATION=1 and configure APP_DB_* environment variables to point to an isolated test database. Without that flag, database integration tests are skipped.
+The identity concurrency tests also observe real InnoDB waits. The isolated test account needs
+read access to performance_schema.data_lock_waits, data_locks and threads on that instance.
+These are test-only permissions and are not required by the application.
 
 ## BE-00 scope
 
@@ -115,7 +118,8 @@ protected administrator routes. The auth module provides no refresh or public pa
 Future admin routes must use Depends(get_current_admin, scope='function') and share the get_db
 Session without committing early. Identity locks are acquired before session locks and held
 through the endpoint; dependency teardown commits before a successful response is sent.
-AdminAuthService.revoke_all_admin_sessions(user_id) is available for later operator/disable flows.
+Use python -m app.cli.admin_access for administrator disable/restore operations, as described
+in docs/BE-08A_CLI_GUIDE.md. Direct SQL status edits bypass transactional session revocation.
 
 ## BE-08b phase one: official restaurants and dishes
 

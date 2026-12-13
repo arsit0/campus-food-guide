@@ -1,6 +1,6 @@
 import os
 from concurrent.futures import ThreadPoolExecutor
-from threading import Barrier
+from threading import Barrier, Event
 from uuid import uuid4
 
 import jwt
@@ -253,6 +253,86 @@ def test_auth_boundaries_on_writes_and_optional_catalog(engagement,mode):
         assert response.json()['error']['code'] == code and response.json()['request_id']
 
 
+write_cases = pytest.mark.parametrize('method,kind,table', [
+    ('POST', 'rating', 'dish_rating'),
+    ('POST', 'dish', 'dish_favorite'),
+    ('DELETE', 'dish', 'dish_favorite'),
+    ('POST', 'restaurant', 'favorite'),
+    ('DELETE', 'restaurant', 'favorite'),
+])
+
+
+@write_cases
+@pytest.mark.parametrize('order', ['disabled_first', 'role_changed_first', 'write_first'])
+def test_identity_transition_during_write(engagement, monkeypatch, wait_for_identity_lock,
+                                          method, kind, table, order):
+    client, engine, users, rs, ds, headers, _, statements = engagement
+    uid = users[0]
+    target = rs[0] if kind == 'restaurant' else ds[0]
+    path = (f'dishes/{target}/rating' if kind == 'rating'
+            else f'{plural(kind)}/{target}/favorite')
+    if method == 'DELETE':
+        call(engagement, 'POST', path)
+    statements.clear()
+    paused, release = Event(), Event()
+    writer_id = None
+    write_first = order == 'write_first'
+    # Pause the real request after JWT auth, before either the identity or target read.
+    step = 'require_target' if write_first else 'require_user'
+    original = getattr(EngagementRepository, step)
+
+    def pause(self, *args, **kwargs):
+        nonlocal writer_id
+        writer_id = self.session.scalar(text('SELECT CONNECTION_ID()'))
+        paused.set()
+        assert release.wait(15)
+        return original(self, *args, **kwargs)
+
+    monkeypatch.setattr(EngagementRepository, step, pause)
+    role_change = order == 'role_changed_first'
+    status, role = ('active', 'admin') if role_change else ('disabled', 'user')
+
+    def transition():
+        with engine.begin() as conn:
+            assert conn.scalar(text('SELECT CONNECTION_ID()')) != writer_id
+            conn.execute(text('UPDATE app_user SET status=:status, role=:role WHERE user_id=:uid'),
+                         dict(status=status, role=role, uid=uid))
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        request = pool.submit(client.request, method, '/api/' + path, headers=headers[0],
+                              json={'score': 4} if kind == 'rating' else {})
+        try:
+            assert paused.wait(10)
+            change = pool.submit(transition)
+            if write_first:
+                # No target lock or FK write exists yet: the identity read alone must block UPDATE.
+                wait_for_identity_lock(engine, writer_id, change)
+            else:
+                change.result(timeout=10)
+        finally:
+            release.set()
+        response = request.result(timeout=10)
+        change.result(timeout=10)
+
+    identity_locks = [sql for sql in statements if 'FROM app_user' in sql
+                      and ('LOCK IN SHARE MODE' in sql or 'FOR SHARE' in sql)]
+    assert len(identity_locks) == 1
+    if write_first:
+        assert response.status_code == 200, response.text
+        expected_count = int(method == 'POST')
+    else:
+        assert response.status_code == 403, response.text
+        assert response.json()['error']['code'] == ('FORBIDDEN' if role_change else 'ACCOUNT_DISABLED')
+        assert not any('FOR SHARE' in sql.upper() for sql in statements if 'app_user' not in sql)
+        expected_count = int(method == 'DELETE')  # The favorite must survive a refused removal.
+    with engine.connect() as conn:
+        params = dict(uid=uid)
+        assert conn.execute(text('SELECT status,role FROM app_user WHERE user_id=:uid'), params).one() == (status, role)
+        assert conn.scalar(text(f'SELECT COUNT(*) FROM {table} WHERE user_id=:uid'), params) == expected_count
+        if kind == 'rating' and write_first:
+            assert conn.scalar(text('SELECT score FROM dish_rating WHERE user_id=:uid'), params) == 4
+
+
 @pytest.mark.parametrize('kind',['rating','dish','restaurant'])
 def test_concurrent_duplicate_writes(engagement,monkeypatch,kind):
     client,engine,users,rs,ds,headers,*_ = engagement
@@ -274,16 +354,24 @@ def test_concurrent_duplicate_writes(engagement,monkeypatch,kind):
         assert conn.scalar(text(f'SELECT COUNT(*) FROM {table} WHERE user_id=:id'),dict(id=users[0])) == 1
 
 
-def test_commit_failure_rolls_back_and_never_returns_success(engagement,monkeypatch):
+@write_cases
+def test_commit_failure_rolls_back_and_never_returns_success(engagement,monkeypatch,method,kind,table):
     client,engine,users,rs,ds,headers,*_ = engagement
+    target = rs[0] if kind == 'restaurant' else ds[0]
+    path = (f'dishes/{target}/rating' if kind == 'rating'
+            else f'{plural(kind)}/{target}/favorite')
+    if method == 'DELETE':
+        call(engagement, 'POST', path)
     def fail(self):
         raise RuntimeError('private database error')
     with monkeypatch.context() as patch:
         patch.setattr(Session,'commit',fail)
-        response = client.post(f'/api/dishes/{ds[0]}/rating',headers=headers[0],json={'score':4})
+        response = client.request(method, '/api/' + path, headers=headers[0],
+                                  json={'score': 4} if kind == 'rating' else {})
     assert response.status_code == 500 and 'private database error' not in response.text
     with engine.connect() as conn:
-        assert conn.scalar(text('SELECT COUNT(*) FROM dish_rating WHERE user_id=:id'),dict(id=users[0])) == 0
+        assert conn.scalar(text(f'SELECT COUNT(*) FROM {table} WHERE user_id=:id'),
+                           dict(id=users[0])) == int(method == 'DELETE')
 
 
 def test_two_users_concurrent_ratings_are_independent(engagement,monkeypatch):

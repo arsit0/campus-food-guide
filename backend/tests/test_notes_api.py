@@ -220,17 +220,27 @@ def test_lists_pagination_favorite_order_snapshot_and_no_n_plus_one(notes,monkey
     assert [x['note_id'] for x in get(f,'/api/notes',page_size=2,page=2)['data']['items']]==ids[::-1][2:4]
     assert get(f,'/api/notes',page=10**50)['data']['items']==[]
     for nid in ids: mutate(f,'POST',nid,'favorite')
+    favorite = f.m['note_favorite']
+    # Pin the entire tie group. No DB-generated timestamp competes with the next day.
+    with f.engine.begin() as conn:
+        conn.execute(update(favorite).where(favorite.user_id == f.uid, favorite.note_id.in_(ids))
+                     .values(created_at=datetime(2026, 12, 12, 23, 59, 59)))
     state(f,ids[2],'offline')
     result=get(f,'/api/me/favorites',token=f.token,type='note',page_size=2)
     assert result['meta']['total']==4 and result['meta']['total_pages']==2
     assert [x['note_id'] for x in result['data']['items']]==[ids[4],ids[3]]
     assert all(set(x)==PUBLIC for x in result['data']['items'])
+    second = get(f, '/api/me/favorites', token=f.token, type='note', page_size=2, page=2)
+    assert [x['note_id'] for x in second['data']['items']] == [ids[1], ids[0]]
+    latest = datetime(2026, 12, 13)
+    first_key = (favorite.user_id == f.uid, favorite.note_id == ids[0])
     with f.engine.begin() as conn:
         assert conn.scalar(text('SELECT COUNT(*) FROM note_favorite WHERE user_id=:uid'),{'uid':f.uid})==5
-        conn.execute(update(f.m['note_favorite']).where(f.m['note_favorite'].user_id==f.uid,
-            f.m['note_favorite'].note_id==ids[0]).values(created_at=datetime(2026,12,13)))
+        conn.execute(update(favorite).where(*first_key).values(created_at=latest))
     assert get(f,'/api/me/favorites',token=f.token,type='note',page_size=1)['data']['items'][0]['note_id']==ids[0]
     mutate(f,'POST',ids[0],'favorite')  # Idempotent favorite does not reset its sort timestamp.
+    with f.engine.connect() as conn:
+        assert conn.scalar(select(favorite.created_at).where(*first_key)) == latest
     assert get(f,'/api/me/favorites',token=f.token,type='note',page_size=1)['data']['items'][0]['note_id']==ids[0]
     for size in (1,100):
         f.sql.clear(); get(f,'/api/notes',token=f.token,page_size=size)

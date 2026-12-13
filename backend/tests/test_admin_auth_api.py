@@ -10,7 +10,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import event, func, inspect, select, text, update
 from sqlalchemy.orm import Session
 
-from app.cli import create_admin
+from app.cli import admin_access, create_admin
 from app.core.admin_security import hash_password, token_digest
 from app.core.config import Settings, get_settings
 from app.core.security import issue_token
@@ -169,6 +169,105 @@ def test_disable_revokes_all_and_reenable_never_resurrects(admin_db,change):
         session.commit()
     for token in tokens:
         error(client.get('/api/admin/me',headers=bearer(token)),401,'AUTH_INVALID')
+
+
+@pytest.mark.parametrize('scope', ['credential', 'account', 'role'])
+def test_silent_disable_and_restore_revokes_both_sessions(admin_db, scope):
+    client, engine, m, uid, *_ = admin_db
+    tokens = [login(admin_db)['data']['access_token'] for _ in range(2)]
+    assert admin_access.main(['disable', scope, str(uid)]) == 0
+    # Inspect the transaction before restoring access, without invoking auth.
+    with Session(engine) as session:
+        credential = session.get(m['admin_credential'], uid)
+        user = session.get(m['app_user'], uid)
+        assert credential.status == ('disabled' if scope == 'credential' else 'active')
+        assert user.status == ('disabled' if scope == 'account' else 'active')
+        assert user.role == ('user' if scope == 'role' else 'admin')
+        for token in tokens:
+            assert session.get(m['admin_session'], token_digest(token)).revoked_at is not None
+    assert admin_access.main(['enable', scope, str(uid)]) == 0
+    for token in tokens:
+        error(client.get('/api/admin/me', headers=bearer(token)), 401, 'AUTH_INVALID')
+    fresh = login(admin_db)['data']['access_token']
+    assert admin_access.main(['enable', scope, str(uid)]) == 0
+    assert client.get('/api/admin/me', headers=bearer(fresh)).status_code == 200
+
+
+def test_admin_access_requires_existing_credential(admin_db):
+    _, engine, m, _, _, ordinary, *_ = admin_db
+    assert admin_access.main(['enable', 'role', str(ordinary)]) == 1
+    with Session(engine) as session:
+        assert session.get(m['app_user'], ordinary).role == 'user'
+
+
+@pytest.mark.parametrize('scope', ['credential', 'account', 'role'])
+def test_disable_rolls_back_state_and_revocation(admin_db, monkeypatch, scope):
+    client, engine, m, uid, *_ = admin_db
+    token = login(admin_db)['data']['access_token']
+    with Session(engine, autoflush=False) as session:
+        service = AdminAuthService(session)
+        revoke = service.repo.revoke_all_admin_sessions
+
+        def fail_after_revoke(user_id, now):
+            revoke(user_id, now)
+            assert session.get(m['admin_session'], token_digest(token)).revoked_at is not None
+            raise RuntimeError('synthetic revocation failure')
+
+        monkeypatch.setattr(service.repo, 'revoke_all_admin_sessions', fail_after_revoke)
+        with pytest.raises(RuntimeError, match='synthetic revocation failure'):
+            service.set_admin_access(uid, scope, enabled=False)
+        assert not session.in_transaction()
+    with Session(engine) as session:
+        assert session.get(m['admin_credential'], uid).status == 'active'
+        user = session.get(m['app_user'], uid)
+        assert (user.status, user.role) == ('active', 'admin')
+        assert session.get(m['admin_session'], token_digest(token)).revoked_at is None
+    assert client.get('/api/admin/me', headers=bearer(token)).status_code == 200
+
+
+@pytest.mark.parametrize('first', ['authenticate', 'disable'])
+def test_admin_disable_serializes_with_authentication(admin_db, first, wait_for_identity_lock):
+    client, engine, m, uid, *_ = admin_db
+    token = login(admin_db)['data']['access_token']
+    locked, release = Event(), Event()
+    blocker = None
+
+    def pause_before_commit(session):
+        nonlocal blocker
+        blocker = session.scalar(text('SELECT CONNECTION_ID()'))
+        locked.set()
+        assert release.wait(15)
+
+    def disable():
+        with Session(engine, autoflush=False) as session:
+            if first == 'disable':
+                event.listen(session, 'before_commit', pause_before_commit)
+            AdminAuthService(session).set_admin_access(uid, 'credential', enabled=False)
+
+    def authenticate():
+        if first == 'disable':
+            error(client.get('/api/admin/me', headers=bearer(token)), 401, 'AUTH_INVALID')
+        else:
+            with Session(engine) as session:
+                assert AdminAuthService(session).authenticate(token).user_id == uid
+                pause_before_commit(session)
+                session.commit()
+
+    operations = (disable, authenticate) if first == 'disable' else (authenticate, disable)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        owner = pool.submit(operations[0])
+        try:
+            assert locked.wait(10)
+            waiter = pool.submit(operations[1])
+            wait_for_identity_lock(engine, blocker, waiter)
+        finally:
+            release.set()
+        owner.result(timeout=10)
+        waiter.result(timeout=10)
+    with Session(engine) as session:
+        assert session.get(m['admin_credential'], uid).status == 'disabled'
+        assert session.get(m['admin_session'], token_digest(token)).revoked_at is not None
+    error(client.get('/api/admin/me', headers=bearer(token)), 401, 'AUTH_INVALID')
 
 
 def test_tokens_logout_independence_and_expiration(admin_db):
