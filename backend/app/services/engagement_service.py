@@ -13,6 +13,7 @@ class EngagementService:
 
     def rate(self, dish_id, score):
         try:
+            self.writer.require_user(self.user_id)
             self.writer.require_target('dish', dish_id, active=True)
             self.writer.write_rating(self.user_id, dish_id, score)
             self.session.commit()
@@ -32,6 +33,7 @@ class EngagementService:
 
     def favorite(self, kind, target_id, enabled):
         try:
+            self.writer.require_user(self.user_id)
             self.writer.require_target(kind, target_id, active=enabled)
             self.writer.write_favorite(kind, self.user_id, target_id, enabled)
             self.session.commit()

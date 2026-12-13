@@ -1,12 +1,23 @@
 """Parameterized writes to existing rating/favorite tables only."""
-from sqlalchemy import text
+from sqlalchemy import select, text
 
+from app.core.security import check_user
+from app.db.models import get_user_model
 from app.services.catalog_service import require_item
 
 
 class EngagementRepository:
     def __init__(self, session):
         self.session = session
+
+    def require_user(self, user_id):
+        # Authentication may have established an older REPEATABLE READ snapshot.
+        # Refresh even a cached entity and hold a shared identity lock until commit.
+        user = get_user_model(self.session.get_bind().engine)
+        current = self.session.scalar(select(user).where(user.user_id == user_id)
+                                      .with_for_update(read=True)
+                                      .execution_options(populate_existing=True))
+        return check_user(current)
 
     def require_target(self, kind, target_id, *, active):
         if kind == 'dish':
