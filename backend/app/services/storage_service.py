@@ -2,6 +2,7 @@ from contextlib import contextmanager
 from datetime import datetime, timezone, timedelta
 from hashlib import sha256
 import json
+import logging
 import os
 from pathlib import Path
 import re
@@ -11,7 +12,8 @@ from uuid import uuid4
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from app.core.errors import APIError
-from app.services.note_image_deletions import NoteImageDeletions
+from app.services.note_image_deletions import NoteImageDeletions, deletion_metrics
+from app.services.image_identity import binding, check_metadata, current_note_binding, read_json, timestamp
 
 from app.services.upload_service import upload_error, PURPOSES
 
@@ -33,20 +35,29 @@ class DirectorySyncError(OSError):
 
 
 class LocalStorageService:
-    def __init__(self, settings):
+    def __init__(self, settings, *, read_only=False):
+        self.read_only = read_only
         self.settings = settings
         self.root = settings.upload_root.resolve()
         self.meta = settings.upload_metadata_root.resolve()
         self.staging = self.root.parent / ('.'+self.root.name+'_staging')
-        for directory in (self.root,self.meta,self.staging):
-            self.make_directory(directory)
+        if not read_only:
+            for directory in (self.root,self.meta,self.staging):
+                self.make_directory(directory)
         self.deletions=NoteImageDeletions(self)
 
     @contextmanager
     def locked(self):
-        with (self.meta / '.lock').open('a+b') as handle:
+        lock = self.meta / '.lock'
+        if lock.is_symlink():
+            raise OSError('Invalid storage lock')
+        if self.read_only and not lock.exists():
+            # A new storage root may have no lock yet. Never create it for inspection.
+            yield
+            return
+        with lock.open('rb' if self.read_only else 'a+b') as handle:
             handle.seek(0,2)
-            if handle.tell() == 0:
+            if not self.read_only and handle.tell() == 0:
                 handle.write(b'0'); handle.flush()
             handle.seek(0)
             if os.name == 'nt':
@@ -69,7 +80,11 @@ class LocalStorageService:
             raise upload_error(400)
         target = self.root / image_path.removeprefix('uploads/')
         manifest = self.meta / (target.stem+'.json')
-        if not target.resolve().is_relative_to(self.root) or not manifest.resolve().is_relative_to(self.meta):
+        try:
+            if (target.resolve() != target or manifest.resolve() != manifest
+                    or target.is_symlink() or manifest.is_symlink()):
+                raise upload_error(400)
+        except (OSError, RuntimeError):
             raise upload_error(400)
         return target, manifest
 
@@ -118,6 +133,18 @@ class LocalStorageService:
             if not replaced:
                 Path(temporary).unlink(missing_ok=True)
 
+    def durable_unlink(self, path, *, recovery=None):
+        """Replay the barrier even when an earlier attempt already unlinked the file."""
+        path.unlink(missing_ok=True)
+        try:
+            self.sync_directory(path.parent)
+        except OSError:
+            # The final job is its own recovery record. Restore it on a failed barrier.
+            # atomic_write keeps the replacement even if the second barrier also fails.
+            if recovery is not None:
+                self.atomic_write(path, recovery, path.parent)
+            raise
+
     def write_manifest(self, destination, manifest):
         self.atomic_write(destination,json.dumps(manifest,ensure_ascii=False).encode(),self.meta)
 
@@ -143,11 +170,11 @@ class LocalStorageService:
             except Exception:
                 # Image first: if deletion fails, preserve a retryable manifest.
                 try:
-                    target.unlink(missing_ok=True)
+                    self.durable_unlink(target)
                 except OSError:
                     self.write_manifest(manifest_path,manifest)
                     raise
-                manifest_path.unlink(missing_ok=True)
+                self.durable_unlink(manifest_path)
                 raise
         return dict(image_path=relative,url=self.settings.upload_public_base_url.rstrip('/')+'/'+relative,
                     mime_type=mime,size_bytes=len(data))
@@ -155,7 +182,8 @@ class LocalStorageService:
     def read_manifest(self, image_path):
         target, manifest_path = self.paths(image_path)
         try:
-            value = json.loads(manifest_path.read_text(encoding='utf-8'))
+            value = read_json(manifest_path)
+            check_metadata(value)
             expected_mime = {'jpg':'image/jpeg','png':'image/png','webp':'image/webp'}[target.suffix[1:]]
             if (value['image_path'] != image_path or value['purpose'] != image_path.split('/')[1]
                     or value['mime_type'] != expected_mime or value['owner_type'] not in ('user','admin')
@@ -163,7 +191,7 @@ class LocalStorageService:
                     or value['status'] not in ('temporary','attached')):
                 raise ValueError()
             return target, manifest_path, value
-        except (OSError,ValueError,KeyError,TypeError):
+        except (OSError,ValueError,KeyError,TypeError,OverflowError):
             raise upload_error(400) from None
 
     def _validate_file(self,target,manifest):
@@ -173,6 +201,8 @@ class LocalStorageService:
             if type(expected) is not int or not 0 < expected <= self.settings.upload_max_bytes:
                 raise ValueError()
             digest, size = sha256(), 0
+            if not target.is_file():
+                raise ValueError()
             with target.open('rb') as handle:
                 if os.fstat(handle.fileno()).st_size != expected:
                     raise ValueError()
@@ -183,8 +213,44 @@ class LocalStorageService:
                     digest.update(chunk)
             if size != expected or digest.hexdigest() != manifest['sha256']:
                 raise ValueError()
-        except (OSError,ValueError,KeyError,TypeError):
+        except (OSError,ValueError,KeyError,TypeError,OverflowError):
             raise upload_error(400) from None
+
+    def verify_note_set(self, session, note, images):
+        expected = [(image['image_id'], image['image_path']) for image in images]
+        for image in images:
+            self.verify_note_image(session, note, image)
+        # A missing last (or only) row is indistinguishable from a text-only note
+        # in SQL. Check the reverse V2 links before approving it.
+        for meta in self.meta.iterdir():
+            if meta.suffix != '.json' or meta.is_symlink():
+                continue
+            try:
+                value = read_json(meta)
+            except ValueError:
+                # Unattributable metadata belongs in the inventory report.
+                continue
+            identity = value.get('binding')
+            if (isinstance(identity, dict) and identity.get('parent_id') == note.note_id
+                    and (identity.get('resource_id'), value.get('image_path')) not in expected):
+                raise upload_error(400)
+
+    def verify_note_image(self, session, note, image, *, upgrade=False):
+        """Caller holds the storage lock and current note/image rows."""
+        path = image['image_path']
+        target, meta, value = self.read_manifest(path)
+        identity = binding(note.note_id, image['image_id'])
+        if (value['owner_type'] != 'user' or value['owner_id'] != note.user_id
+                or value['purpose'] != 'note_image'
+                or value.get('binding', identity) != identity):
+            raise upload_error(400)
+        self._validate_file(target, value)
+        # V2 deletions check all remaining references after the DB commit.
+        if not upgrade or 'binding' not in value:
+            if self.is_referenced(session, path, ('community_note_image', image['image_id'])):
+                raise upload_error(400)
+        if upgrade and 'binding' not in value:
+            self.write_manifest(meta, dict(value, manifest_version=2, status='attached', binding=identity))
 
     def _validate(self,image_path,owner_type,owner_id,purpose):
         target, manifest_path, manifest = self.read_manifest(image_path)
@@ -244,8 +310,8 @@ class LocalStorageService:
     def discard(self,image_path):
         with self.locked():
             target, path = self.paths(image_path)
-            target.unlink(missing_ok=True)
-            path.unlink(missing_ok=True)
+            self.durable_unlink(target)
+            self.durable_unlink(path)
 
     @contextmanager
     def batch_reference_lease(self,image_paths,owner_type,owner_id,purpose,*,session):
@@ -262,7 +328,9 @@ class LocalStorageService:
                     if self.is_referenced(session,path):
                         raise APIError(status_code=409,code='CONFLICT',message='图片已被其他记录引用')
                     manifests.append(manifest)
-                yield manifests
+                # Populated only from the flushed, server-generated ORM identities.
+                image_ids = {}
+                yield image_ids
             except Exception:
                 session.rollback()
                 raise
@@ -271,63 +339,83 @@ class LocalStorageService:
                 for path,manifest in zip(image_paths,manifests):
                     target,metadata=self.paths(path)
                     self._validate_file(target,manifest)
-                    manifest['status']='attached'
+                    identity = binding(*image_ids[path])
+                    manifest.update(status='attached', manifest_version=2, binding=identity)
                     self.write_manifest(metadata,manifest)
             except Exception:
+                logging.getLogger('app.notes').error('Note committed, image archival incomplete')
                 raise APIError(status_code=500,code='INTERNAL_ERROR',message='服务器内部错误') from None
 
-    def cleanup(self,session,apply=False,now=None):
-        cutoff = (now or datetime.now(timezone.utc))-timedelta(hours=self.settings.upload_retention_hours)
-        result = dict(candidates=0,deleted=0,repaired=0,errors=0)
+    def cleanup(self, session, apply=False, now=None):
+        if apply and self.read_only:
+            raise ValueError('Read-only storage')
+        now = now or datetime.now(timezone.utc)
+        cutoff = now - timedelta(hours=self.settings.upload_retention_hours)
+        result = dict(candidates=0, deleted=0, repaired=0, errors=0)
         with self.locked():
             try:
-                tasks=self.deletions.tasks()
+                tasks = self.deletions.tasks()
             except APIError:
-                tasks=[]
-                result['errors']+=1
+                return result | deletion_metrics() | dict(errors=1, deletion_errors=1)
             if tasks:
-                result.update(deletion_tasks=len(tasks),deletion_candidates=0,deletion_paths=0,
-                              deletion_completed=0,deletion_cancelled=0)
-                for task in tasks:
-                    try:
-                        outcome=self.deletions.process(session,task,apply=apply)
-                        for source,dest in [('candidates','deletion_candidates'),('deleted','deletion_paths'),
-                                            ('completed','deletion_completed'),('cancelled','deletion_cancelled'),('errors','errors')]:
-                            result[dest]+=outcome[source]
-                    except (OSError,APIError,SQLAlchemyError):
-                        session.rollback()
-                        result['errors']+=1
-            for path in self.meta.glob('*.json'):
+                result.update(deletion_metrics(), deletion_tasks=len(tasks))
+            protected = self.deletions.legacy_paths(tasks)
+            for task in tasks:
                 try:
-                    if not path.resolve().is_relative_to(self.meta):
-                        continue
-                    raw = json.loads(path.read_text(encoding='utf-8'))
+                    created = timestamp(self.deletions.read(task)['created_at'])
+                    age = int((now - created).total_seconds())
+                    result['oldest_task_age_seconds'] = max(result['oldest_task_age_seconds'], age)
+                    outcome = self.deletions.process(session, task, apply=apply, protected=protected)
+                    result['deletion_candidates'] += outcome['candidates']
+                    result['deletion_paths'] += outcome['deleted']
+                    result['deletion_completed'] += outcome['completed']
+                    result['deletion_cancelled'] += outcome['cancelled']
+                    result['deletion_errors'] += outcome['errors']
+                except (OSError, APIError, SQLAlchemyError, OverflowError):
+                    session.rollback()
+                    result['deletion_errors'] += 1
+            result['errors'] += result.get('deletion_errors', 0)
+            entries = self.meta.iterdir() if self.meta.exists() else ()
+            for path in entries:
+                if path.suffix != '.json':
+                    continue
+                try:
+                    if path.is_symlink() or path.resolve() != path:
+                        raise ValueError()
+                    raw = read_json(path)
                     target, canonical, manifest = self.read_manifest(raw['image_path'])
-                    if canonical != path or manifest['status'] != 'temporary':
+                    if canonical != path:
+                        raise ValueError()
+                    if manifest['status'] != 'temporary':
                         continue
-                    # Only a verified deletion job may remove these files, never TTL.
-                    if self.deletions.contains(manifest['image_path']):
+                    relative = manifest['image_path']
+                    if self.deletions.contains(relative):
                         continue
-                    referenced = self.is_referenced(session,manifest['image_path'])
-                    if referenced:
-                        self._validate_file(target,manifest)
+                    if self.is_referenced(session, relative):
+                        self._validate_file(target, manifest)
+                        if manifest['purpose'] == 'note_image':
+                            if manifest['owner_type'] != 'user':
+                                raise upload_error(400)
+                            identity = current_note_binding(session, relative, manifest['owner_id'])
+                            if self.is_referenced(session, relative, ('community_note_image', identity['resource_id'])):
+                                raise upload_error(400)
+                            manifest.update(manifest_version=2, binding=identity)
                         if apply:
                             manifest['status'] = 'attached'
-                            self.write_manifest(path,manifest)
+                            self.write_manifest(path, manifest)
                             result['repaired'] += 1
                         continue
-                    uploaded = datetime.fromisoformat(manifest['uploaded_at'])
-                    if uploaded.tzinfo is None:
-                        raise ValueError()
-                    if uploaded.astimezone(timezone.utc) > cutoff:
+                    if timestamp(manifest['uploaded_at']) > cutoff:
                         continue
+                    if target.exists():
+                        self._validate_file(target, manifest)
                     result['candidates'] += 1
                     if apply:
-                        target.unlink(missing_ok=True)
-                        path.unlink()
+                        self.durable_unlink(target)
+                        self.durable_unlink(path)
                         result['deleted'] += 1
-                except (OSError,ValueError,KeyError,TypeError,APIError,SQLAlchemyError) as exc:
-                    if isinstance(exc,SQLAlchemyError):
+                except (OSError, ValueError, KeyError, TypeError, APIError, SQLAlchemyError, OverflowError) as exc:
+                    if isinstance(exc, SQLAlchemyError):
                         session.rollback()
                     result['errors'] += 1
         return result

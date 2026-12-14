@@ -355,6 +355,15 @@ def test_partial_archive_failure_preserves_all_rows_and_cleanup_recovers(notes,m
         service.paths(paths[1])[0].write_bytes(original_bytes)
     with Session(f.engine) as session: assert service.cleanup(session,apply=True)['errors']==0
     assert all(service.read_manifest(p)[2]['status']=='attached' for p in paths)
+    with Session(f.engine) as session:
+        rows = session.execute(text('SELECT image_id,note_id,image_path FROM community_note_image '
+                                    'WHERE note_id IN (SELECT note_id FROM community_note WHERE user_id=:uid)'),
+                               {'uid': f.uid}).all()
+    assert len(rows) == len(paths)
+    for row in rows:
+        value = service.read_manifest(row.image_path)[2]
+        assert value['manifest_version'] == 2 and value['binding'] == dict(
+            resource_type='community_note_image', resource_id=row.image_id, parent_id=row.note_id)
 
 
 def test_batch_single_file_lock_all_validation_commit_then_archive_with_cleanup(notes,monkeypatch):
@@ -492,7 +501,7 @@ def test_batch_shared_session_five_references_are_current_reads(notes,monkeypatc
             else:
                 conn.execute(f.m['community_note_image'].__table__.insert().values(note_id=existing,image_path=path,sort_order=1))
         assert session.scalar(query,{'path':path})==0
-        with batch(self,paths,owner_type,owner_id,purpose,session=session): yield
+        with batch(self,paths,owner_type,owner_id,purpose,session=session) as image_ids: yield image_ids
     with monkeypatch.context() as patch:
         patch.setattr(LocalStorageService,'batch_reference_lease',inserted_after_snapshot)
         response=f.client.post('/api/notes',headers=bearer(f.token),json=dict(title='t',content='c',image_paths=[path]))
@@ -508,7 +517,7 @@ def test_concurrent_batch_binding_after_commit_archive_failure(notes,monkeypatch
         nonlocal first_session
         if first_session is None: first_session=kwargs['session']
         else: assert kwargs['session'] is not first_session; attempted.set()
-        with batch(self,*args,**kwargs): yield
+        with batch(self,*args,**kwargs) as image_ids: yield image_ids
     with ThreadPoolExecutor(max_workers=1) as pool:
         def archive_failure(self,path,value):
             nonlocal future
