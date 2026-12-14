@@ -1,5 +1,6 @@
 from datetime import datetime, timedelta, timezone
 import json
+import os
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -178,6 +179,12 @@ def test_admin_commit_failure_removes_uploaded_file(uploads,monkeypatch):
     assert not list(settings.upload_metadata_root.glob('*.json'))
 
 
+def empty_queue():
+    return dict(directory_fsync_supported=os.name == 'posix',
+                deletion_tasks=0, deletion_candidates=0, deletion_paths=0,
+                deletion_completed=0, deletion_cancelled=0, deletion_errors=0, oldest_task_age_seconds=0)
+
+
 def expire(service,path):
     _,meta,manifest=service.read_manifest(path)
     manifest['uploaded_at']=(datetime.now(timezone.utc)-timedelta(days=2)).isoformat()
@@ -196,7 +203,7 @@ def test_cleanup_dry_run_apply_retry_and_cli(uploads,monkeypatch,capsys):
     monkeypatch.setattr(cleanup_uploads,'get_session_factory',lambda:lambda:Session(admin[1]))
     assert cleanup_uploads.main([])==0
     counts=json.loads(capsys.readouterr().out)
-    assert counts==dict(apply=False,candidates=1,deleted=0,repaired=0,errors=0)
+    assert counts==dict(apply=False,candidates=1,deleted=0,repaired=0,errors=0,**empty_queue())
     assert target.exists() and meta.exists()
     original=Path.unlink
     def denied(self,*args,**kwargs):
@@ -257,7 +264,7 @@ def test_mysql_references_prevent_delete_and_repair(uploads,table,column,purpose
             for argv in ([],['--apply']):
                 assert cleanup_uploads.main(argv)==1
                 assert json.loads(capsys.readouterr().out)==dict(
-                    apply=bool(argv),candidates=0,deleted=0,repaired=0,errors=1)
+                    apply=bool(argv),candidates=0,deleted=0,repaired=0,errors=1,**empty_queue())
                 assert meta.read_bytes()==before
                 assert (target.read_bytes() if target.exists() else None)==contents
                 assert service.read_manifest(path)[2]['status']=='temporary'

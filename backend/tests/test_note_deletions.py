@@ -16,6 +16,7 @@ from app.services.storage_service import LocalStorageService
 from test_admin_auth_api import admin_db, bearer, error, pytestmark
 from test_admin_management_api import management
 from test_submissions_api import submissions
+from test_upload_api import empty_queue
 from test_notes_api import notes, create, upload, state, mutate, get, counts, storage
 
 
@@ -104,7 +105,7 @@ def test_postcommit_crash_job_survives_dry_run_and_apply_retry(notes,monkeypatch
     code,applied=cli(f,monkeypatch,capsys,True)
     assert code==0 and applied['deletion_completed']==1 and applied['deletion_paths']==2
     assert service.deletions.tasks()==[] and all(not service.paths(p)[0].exists() for p in paths)
-    assert cli(f,monkeypatch,capsys,True)==(0,dict(apply=True,candidates=0,deleted=0,repaired=0,errors=0))
+    assert cli(f,monkeypatch,capsys,True)==(0,dict(apply=True,candidates=0,deleted=0,repaired=0,errors=0,**empty_queue()))
 
 
 @pytest.mark.parametrize('failure',['image','manifest'])
@@ -128,7 +129,8 @@ def test_disk_failure_partial_success_and_retry_are_idempotent(notes,monkeypatch
 @pytest.mark.parametrize('corruption',['json','owner','note','path','version'])
 def test_corrupt_or_unauthorized_task_fails_closed(notes,monkeypatch,capsys,corruption):
     f=notes; nid,paths=prepared(f); service=storage(f)
-    with service.locked(): task=service.deletions.create(nid,f.uid,paths)
+    images = [dict(image_path=p, image_id=service.read_manifest(p)[2]['binding']['resource_id']) for p in paths]
+    with service.locked(): task=service.deletions.create(nid,f.uid,images)
     with f.engine.begin() as conn:
         conn.execute(update(f.m['community_note']).where(f.m['community_note'].note_id==nid).values(deleted_at='2026-12-12 03:00:00'))
         conn.execute(f.m['community_note_image'].__table__.delete().where(f.m['community_note_image'].note_id==nid))
@@ -137,8 +139,8 @@ def test_corrupt_or_unauthorized_task_fails_closed(notes,monkeypatch,capsys,corr
     else:
         if corruption=='owner': value['owner_id']=f.other_id
         if corruption=='note': value['note_id']=18446744073709551615
-        if corruption=='path': value['image_paths']=['uploads/note_image/../../outside.txt']
-        if corruption=='version': value['version']=2
+        if corruption=='path': value['images'][0]['image_path']='uploads/note_image/../../outside.txt'
+        if corruption=='version': value['version']=3
         task.write_text(json.dumps(value),encoding='utf-8')
     outside=f.settings.upload_root.parent/'outside.txt'; outside.write_text('keep',encoding='utf-8')
     before=snapshot(f)
@@ -253,7 +255,7 @@ def test_temporary_image_delete_job_blocks_concurrent_rebind_before_cleanup(note
     @contextmanager
     def tracked(self,*args,**kwargs):
         attempted.set()
-        with batch(self,*args,**kwargs): yield
+        with batch(self,*args,**kwargs) as image_ids: yield image_ids
     with ThreadPoolExecutor(max_workers=1) as pool:
         def stopped(self,storage_instance,task):
             nonlocal future
@@ -285,7 +287,7 @@ def test_job_removal_failure_retries_already_absent_images(notes,monkeypatch,cap
 
 def test_unreadable_jobs_fail_closed_for_binding_and_cleanup(notes,monkeypatch,capsys):
     f=notes; nid=create(f); path=upload(f); service=storage(f)
-    with service.locked(): service.deletions.create(nid,f.uid,[path])
+    with service.locked(): service.deletions.create(nid,f.uid,[dict(image_path=path,image_id=1)])
     _,meta,value=service.read_manifest(path); value['uploaded_at']='2020-01-01T00:00:00Z'; service.write_manifest(meta,value)
     original=Path.iterdir
     def denied(self):
@@ -310,9 +312,17 @@ def deferred_delete(f,monkeypatch,n=1):
 
 @pytest.mark.parametrize('status',['temporary','attached'])
 def test_deletion_checks_valid_ownership_in_both_manifest_states(notes,monkeypatch,capsys,status):
-    service,task,paths=deferred_delete(notes,monkeypatch)
-    target,meta,value=service.read_manifest(paths[0]); value['status']=status
+    nid,paths=prepared(notes,n=1); service=storage(notes)
+    target,meta,value=service.read_manifest(paths[0])
+    original_binding = value.pop('binding')
+    value.pop('manifest_version')
+    value['status']=status
     service.write_manifest(meta,value)
+    with monkeypatch.context() as patch:
+        patch.setattr(NoteService,'finish_deletion',lambda *args:None)
+        mutate(notes,'DELETE',nid)
+    task,=service.deletions.tasks()
+    assert service.read_manifest(paths[0])[2]['binding']==original_binding
     code,result=cli(notes,monkeypatch,capsys,True)
     assert code==0 and result['deletion_completed']==1
     assert not target.exists() and not meta.exists() and not task.exists()
@@ -365,7 +375,7 @@ def test_cleanup_foreign_real_upload_is_preserved_with_partial_retry(notes,monke
     target,meta,manifest=service.read_manifest(foreign)
     assert manifest['owner_id']==f.other_id and manifest['status']=='temporary'
     original=(target.read_bytes(),meta.read_bytes())
-    value=service.deletions.read(task); value['image_paths'].append(foreign)
+    value=service.deletions.read(task); value['images'].append(dict(image_path=foreign,image_id=18446744073709551615))
     task.write_text(json.dumps(value),encoding='utf-8')
     before=snapshot(f)
     code,result=cli(f,monkeypatch,capsys)
@@ -375,7 +385,7 @@ def test_cleanup_foreign_real_upload_is_preserved_with_partial_retry(notes,monke
     assert not service.paths(paths[0])[0].exists() and task.exists()
     assert (target.read_bytes(),meta.read_bytes())==original
     # Repair only the forged job; the foreign manifest remains unchanged.
-    value['image_paths']=paths; task.write_text(json.dumps(value),encoding='utf-8')
+    value['images'].pop(); task.write_text(json.dumps(value),encoding='utf-8')
     assert cli(f,monkeypatch,capsys,True)[0]==0 and not task.exists()
     assert (target.read_bytes(),meta.read_bytes())==original
 

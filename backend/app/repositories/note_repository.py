@@ -29,10 +29,11 @@ class NoteRepository:
         note=self.Note(user_id=user_id,title=payload.title,content=payload.content,status='pending',
                        reviewer_id=None,review_comment=None,reviewed_at=None,deleted_at=None)
         self.session.add(note); self.session.flush()
-        self.session.add_all([self.Image(note_id=note.note_id,image_path=path,sort_order=index)
-                              for index,path in enumerate(payload.image_paths,1)])
+        images = [self.Image(note_id=note.note_id, image_path=path, sort_order=index)
+                  for index, path in enumerate(payload.image_paths, 1)]
+        self.session.add_all(images)
         self.session.flush(); self.session.refresh(note)
-        return note
+        return note, images
 
     def page(self,mode,user_id,page,page_size):
         filters=[self.Note.deleted_at.is_(None)]
@@ -97,9 +98,10 @@ class NoteRepository:
             return dict(note_id=note_id,is_liked=enabled,like_count=count)
         return dict(is_favorited=enabled)
 
-    def image_paths(self,note_id):
-        return list(self.session.scalars(select(self.Image.image_path).where(self.Image.note_id==note_id)
-                                         .order_by(self.Image.sort_order).with_for_update()))
+    def locked_images(self, note_id):
+        query = (select(self.Image.image_id, self.Image.image_path)
+                 .where(self.Image.note_id == note_id).order_by(self.Image.sort_order).with_for_update())
+        return [dict(row) for row in self.session.execute(query).mappings()]
 
     def soft_delete(self,note):
         note.deleted_at=self.session.scalar(select(func.utc_timestamp()))

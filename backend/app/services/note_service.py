@@ -22,17 +22,21 @@ class NoteService:
         try:
             lease=nullcontext() if not payload.image_paths else self.storage_factory().batch_reference_lease(
                 payload.image_paths,'user',self.user_id,'note_image',session=self.session)
-            with lease:
+            with lease as image_ids:
                 try:
                     self.repo.require_user(self.user_id)
-                    record=self.repo.create(self.user_id,payload)
+                    record, images = self.repo.create(self.user_id, payload)
+                    for image in images:
+                        image_ids[image.image_path] = (record.note_id, image.image_id)
                     result=self.created(record)
                     self.session.commit()
                 except Exception:
                     self.session.rollback(); raise
             return result
         except Exception:
-            self.session.rollback(); raise
+            if self.session.in_transaction():
+                self.session.rollback()
+            raise
 
     def page(self,mode,page,page_size):
         rows,total=self.repo.page(mode,self.user_id,page,page_size)
@@ -78,7 +82,10 @@ class NoteService:
                         raise APIError(status_code=404,code='NOT_FOUND',message='资源不存在')
                     task=None
                     if note.deleted_at is None:
-                        task=storage.deletions.create(note_id,self.user_id,self.repo.image_paths(note_id))
+                        images = self.repo.locked_images(note_id)
+                        for image in images:
+                            storage.verify_note_image(self.session, note, image, upgrade=True)
+                        task = storage.deletions.create(note_id, self.user_id, images)
                         self.repo.soft_delete(note)
                     self.session.commit()
                 except Exception:

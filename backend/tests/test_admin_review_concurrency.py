@@ -23,9 +23,18 @@ from test_admin_review_api import review, request, decide, new_submission, endpo
 def test_note_review_and_user_deletion_both_lock_orders(review,monkeypatch,first_action):
     f=review; nid=create(f,[note_upload(f)]); ready,release,attempted=Event(),Event(),Event(); first_session=None
     locked=NoteRepository.locked_note
+    file_lock = LocalStorageService.locked
+    @contextmanager
+    def waiting(self):
+        if first_session is not None:
+            attempted.set()
+        with file_lock(self):
+            yield
+
     def observed(self,*args):
         nonlocal first_session
-        if first_session is not None and self.session is not first_session: attempted.set()
+        if first_session is not None and self.session is not first_session:
+            assert release.is_set(), 'business lock attempted before storage lock released'
         record=locked(self,*args)
         if first_session is None:
             first_session=self.session; ready.set(); assert release.wait(10)
@@ -34,6 +43,7 @@ def test_note_review_and_user_deletion_both_lock_orders(review,monkeypatch,first
     delete=lambda:mutate(f,'DELETE',nid)
     with ThreadPoolExecutor(max_workers=2) as pool, monkeypatch.context() as p:
         p.setattr(NoteRepository,'locked_note',observed)
+        p.setattr(LocalStorageService, 'locked', waiting)
         first=pool.submit(approve if first_action=='review' else delete); assert ready.wait(5)
         second=pool.submit(delete if first_action=='review' else approve)
         try: assert attempted.wait(5) and not second.done()

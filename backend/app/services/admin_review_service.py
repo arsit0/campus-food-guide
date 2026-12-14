@@ -99,10 +99,31 @@ class AdminReviewService:
         return self.serialize(self.repo.note_values([record])[0],AdminNote)
 
     def review_note(self,resource_id,action,payload,admin_id):
+        if action != 'approve':
+            return self._review_note(resource_id, action, payload, admin_id)
+
+        storage = self.storage_factory()
+        with storage.locked():
+            try:
+                result = self._review_note(resource_id, action, payload, admin_id, storage)
+                self.session.commit()
+                return result
+            except Exception:
+                self.session.rollback()
+                raise
+
+    def _review_note(self, resource_id, action, payload, admin_id, storage=None):
         record=self.require(self.repo.note(resource_id,lock=True))
         expected='approved' if action=='offline' else 'pending'
         if record.deleted_at is not None or record.status!=expected:
             self.invalid_state()
+        if storage is not None:
+            images = self.repo.notes.locked_images(resource_id)
+            try:
+                storage.verify_note_set(self.session, record, images)
+            except (APIError, OSError, ValueError):
+                raise APIError(status_code=400, code='VALIDATION_ERROR', message='请求参数不合法',
+                               details={'field': 'image_paths'}) from None
         status={'approve':'approved','reject':'rejected','offline':'offline'}[action]
         reason=payload.review_comment if action=='reject' else None
         self.repo.review(record,admin_id,status,'review_comment',reason)
